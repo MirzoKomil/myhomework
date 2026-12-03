@@ -203,6 +203,9 @@ router.post('/student-login', async (req, res) => {
         const student = await findStudentByLogin(login.trim());
         if (!student || !student.passwordHash || !bcrypt.compareSync(password, student.passwordHash))
             return res.status(401).json({ error: 'Login yoki parol noto\'g\'ri' });
+        // 3-dek: kurs tugagan/chiqib ketgan o'quvchi — 30 kundan keyin kirish yopiladi.
+        const gate = require('../services/studentAccessGate');
+        if (await gate.isClosed(dbPool(), student.id)) return res.status(403).json({ error: gate.MSG, code: 'COURSE_CLOSED' });
         const { token, jti } = signToken({ id: student.id, email: student.login, role: 'student' });
         const userAgent = req.headers['user-agent'] || '';
         const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '';
