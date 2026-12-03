@@ -500,18 +500,21 @@ module.exports = function createSchoolRouter({ db, authRequired, findUserById })
     }
     router.post('/makeups/plan', handle(req => write(req, c => planMakeup(req, c, req.body || {}))));
     router.post('/makeups/:id/held', handle(req => write(req, async c => {
-        const me = await teacherOf(req);
+        // 3-dek (direktor): oy yopilgach ustoz o'tgan oyning rejadagi qoplashini belgilay olmaydi — admin uning nomidan belgilaydi.
+        const byAdmin = FULL.has(req.user.role);
+        const me = byAdmin ? { id: (await c.query('SELECT teacher_id FROM school_makeups WHERE id=$1', [req.params.id])).rows[0]?.teacher_id } : await teacherOf(req);
+        if (!me.id) throw T.fail(404, 'Qoplash topilmadi');
         // Rejadagi qoplash faqat o'tgandan keyin (bugun yoki oldin) "o'tkazildi" — tekshiruvga.
         const cur = (await c.query('SELECT student_id, missed_date, held_date FROM school_makeups WHERE id=$1 AND teacher_id=$2', [req.params.id, me.id])).rows[0];
         if (cur?.held_date && S.dateStr(cur.held_date) > T.nowLocal().date) throw T.fail(400, 'Qoplash darsi hali o\'tmagan — o\'tgan kuni belgilang');
         // Rejaga qo'yilgandan keyin qoldirilgan kunga "Keldi" qo'yilgan bo'lsa — dars o'tilgan, qoplash ikki marta sanalmaydi.
         if (cur?.missed_date && await cameOn(c, cur.student_id, S.dateStr(cur.missed_date))) throw T.fail(409, 'Qoldirilgan kunda endi "Keldi" — qoplash kerak emas (admin bekor qiladi)');
         // Ustoz ilovasi v2 (1-noyabr): qoplash admin tasdig'isiz darhol hisobga o'tadi; nazoratchi o'quvchiga qo'ng'iroq qilib tekshiradi, kerak bo'lsa rad etadi.
-        const { rows } = await c.query(`UPDATE school_makeups SET status='approved', decided_at=NOW(), decision_note='ustoz belgiladi — tasdiqsiz' WHERE id=$1 AND teacher_id=$2 AND status='planned' RETURNING *`, [req.params.id, me.id]);
+        const { rows } = await c.query(`UPDATE school_makeups SET status='approved', decided_at=NOW(), decision_note=$3 WHERE id=$1 AND teacher_id=$2 AND status='planned' RETURNING *`, [req.params.id, me.id, byAdmin ? 'admin belgiladi (ustoz nomidan)' : 'ustoz belgiladi — tasdiqsiz']);
         if (!rows.length) throw T.fail(409, 'Qoplash topilmadi yoki allaqachon belgilangan');
         const mk = rows[0];
         await O.audit(c, mk.student_id, 'makeup-approved', { makeupId: mk.id, missedDate: S.dateStr(mk.missed_date), heldDate: mk.held_date ? S.dateStr(mk.held_date) : null,
-            teacherId: mk.teacher_id, kind: mk.kind, auto: true }, 'ustoz belgiladi — tasdiqsiz', req.user);
+            teacherId: mk.teacher_id, kind: mk.kind, auto: !byAdmin }, mk.decision_note, req.user);
         return { makeup: mk };
     })));
     // O'tib bo'lingan qoplash darsi (dars kuni bo'lmagan kunda) — darhol hisobga o'tadi (1-noyabr qarori: admin tasdig'i yo'q,
