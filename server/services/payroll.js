@@ -214,7 +214,8 @@ function createBasis(source, config, confirmation, row, rows) {
         || (source.academicPolicy === 'dual-role-v1' && (s.assistantTeacherId === row.employeeId || contacted.has(s.id)))
         : row.role === 'assistant' ? s.assistantTeacherId === row.employeeId || contacted.has(s.id) : false)
         .map(s => ({ id: s.id, name: s.name, subject: s.subject, teacherId: s.teacherId, assistantTeacherId: s.assistantTeacherId,
-            lessonDuration: s.lessonDuration, lessonDayOfWeek: s.lessonDayOfWeek ?? null, startDate: s.startDate, joinDate: s.joinDate }));
+            lessonDuration: s.lessonDuration, lessonDayOfWeek: s.lessonDayOfWeek ?? null, startDate: s.startDate, joinDate: s.joinDate,
+            ...(Array.isArray(s.scheduleHistory) && s.scheduleHistory.length ? { scheduleHistory: s.scheduleHistory } : {}) }));
     return { version: 2, academicPolicy: source.academicPolicy, teacherAttendancePolicy: source.teacherAttendancePolicy,
         assistantPolicy: source.assistantPolicy, assistantContactsFrom: source.assistantContactsFrom,
         makeupPolicy: source.makeupPolicy, makeupPolicyFrom: source.makeupPolicyFrom,
