@@ -370,7 +370,15 @@
             if (needsTeacher(ph)) return { text: (t ? when(t) + ' · ' : '') + 'ustozsiz', tone: 'red', sort: 0, t: t || 0 };
             if (ph === 'result' || ph === 'overdue') return { text: 'Natija kiritilmagan', tone: 'red', sort: 0, t: t || 0 };
             if (t) return { text: when(t), tone: ph === 'pending' ? 'amber' : 'green', sort: 2, t }; }
-        if (s === 'tolov-jarayonida') { const p = l.paymentSurvey || {}; const v = p.debtAmount || p.amount || p.totalAmount; if (v) return { text: num(v) + ' kutilmoqda', tone: 'amber', sort: 3, t: 0 }; }
+        if (s === 'tolov-jarayonida') {
+            // 3-dek: o'quvchiga aylangan bo'lsa — haqiqiy qolgan qarz (To'lovlar reyestri bo'yicha), lid anketasidagi boshlang'ich summa emas.
+            let st = null; try { st = (getItem(STORAGE_KEYS.students, []) || []).find(x => x && x.leadRef && x.leadRef.id === l.id); } catch (e) { st = null; }
+            if (st && st.paymentLedgerManaged && st.debtAmount != null) {
+                const d = Number(st.debtAmount) || 0;
+                return d > 0 ? { text: num(d) + ' qarz qoldi', tone: 'amber', sort: 3, t: 0 } : { text: 'Toʻliq toʻlandi', tone: 'green', sort: 4, t: 0 };
+            }
+            const p = l.paymentSurvey || {}; const v = p.debtAmount || p.amount || p.totalAmount; if (v) return { text: num(v) + ' kutilmoqda', tone: 'amber', sort: 3, t: 0 };
+        }
         if (s === 'tolov-yopildi') { const v = l.paymentClosedSurvey?.actualAmount || l.paymentClosedSurvey?.totalAmount || l.paymentSurvey?.totalAmount; const t = closedAt(l); return { text: (v ? num(v) + ' · ' : '') + (t ? shortDate(t) : 'yopildi'), tone: 'green', sort: 5, t: -(t || 0) }; }
         if (s === 'muvaffaqiyatsiz-sotuv' || s === 'sifatsiz-lidlar') { const t = closedAt(l); return { text: t ? shortDate(t) : colLabel(s), tone: 'gray', sort: 6, t: -(t || 0) }; }
         const since = parseT(l.slaStageEnteredAt) || assignedAt(l);
