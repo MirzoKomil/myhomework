@@ -165,10 +165,13 @@ async function currentStudentSql(db) {
     const demo = `COALESCE(s.extra_data->>'isStaffDemo','false') <> 'true'`;
     const has = (await db.query(`SELECT to_regclass('school_student_status') IS NOT NULL AS ok`)).rows[0]?.ok;
     if (!has) return demo;
+    // 3-dek (direktor): hozir muzlatilgan o'quvchi ustozga bog'lanmaydi — u qaytganda boshqa ustozga qo'yilishi mumkin, ishdan bo'shatishni to'smaydi.
     return `${demo} AND NOT EXISTS (SELECT 1 FROM school_student_status ss WHERE ss.student_id = s.id AND ss.cancelled_at IS NULL
         AND ss.status = 'left' AND ss.from_date <= CURRENT_DATE
         AND NOT EXISTS (SELECT 1 FROM school_student_status r WHERE r.student_id = s.id AND r.cancelled_at IS NULL
-            AND r.status = 'restored' AND r.from_date >= ss.from_date))`;
+            AND r.status = 'restored' AND r.from_date >= ss.from_date))
+        AND NOT EXISTS (SELECT 1 FROM school_student_status fz WHERE fz.student_id = s.id AND fz.cancelled_at IS NULL
+            AND fz.status = 'frozen' AND fz.from_date <= CURRENT_DATE AND (fz.to_date IS NULL OR fz.to_date >= CURRENT_DATE))`;
 }
 
 async function openLoad(db) {
