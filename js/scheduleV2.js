@@ -69,7 +69,7 @@
             if (w.past) return { cls: 'k-un', t: nm || 'Dars', s: 'belgilanmagan', st: 'un' };
             return { cls: 'k-wait', t: nm || 'Dars', s: sub || `${dur} daq`, st: 'wait' };
         }
-        if (i.kind === 'reserved') return { cls: 'k-rsv', t: nm || 'Muzlatilgan', s: 'saqlangan · faqat sinov', st: 'rsv' };
+        if (i.kind === 'reserved') return { cls: 'k-rsv', t: nm || 'Muzlatilgan', s: 'muzlatilgan · vaqt bo\'sh', st: 'rsv' };
         if (i.kind === 'makeup') return { cls: w.live ? 'k-now' : 'k-mk', t: `${nm || 'Qoplash'} · qoplash`, s: i.missedDate ? `${dm(i.missedDate)} o'rniga` : 'qoplash', st: 'mk' };
         if (i.kind === 'trial') {
             const s = i.status === 'confirmed' && w.past ? 'natija kutilmoqda' : TRIAL[i.status] || i.status || '';
