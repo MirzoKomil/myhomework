@@ -431,6 +431,13 @@
 
     // ── L0–L3 — davomat qulfi ──
     const lk = { items: null, done: new Map(), blocked: null, celebrate: false };
+    const LOCK_SKIP_KEY = 'dwt-lock-skip-v1';
+    // Server rad etgan (4xx) dars — qulfdan chiqariladi va ro'yxatdan olinadi (keyingi ochilishda ham qaytmaydi).
+    function lockSkip(key) {
+        const d = D(), cur = d.store.get(LOCK_SKIP_KEY, []);
+        if (!cur.includes(key)) d.store.set(LOCK_SKIP_KEY, [...cur, key].slice(-300));
+        if (lk.items) lk.items = lk.items.filter(x => `${x.s.id}|${x.date}` !== key);
+    }
     function lockItems() {
         const d = D(), S = d.S, n = today(), m = n.month;
         if (!S.state || !S.me) return [];
@@ -438,7 +445,9 @@
         const yest = U.addDays(n.date, -1), from = QULF_FROM > `${m}-01` ? QULF_FROM : `${m}-01`;
         if (yest < from) return [];
         const out = [];
-        for (const s of roster(m).act) for (const c of d.lessonDays(s, m)) if (c.date >= from && c.date <= yest && cell(s, c.date) === 'y') out.push({ s, date: c.date });
+        // 3-dek: server rad etgan dars (o'sha kuni muzlatilgan, boshqa ustozda edi, faol emas…) qulfda qolmaydi — aks holda ilova abadiy qulflanadi.
+        const skip = new Set(d.store.get(LOCK_SKIP_KEY, []));
+        for (const s of roster(m).act) for (const c of d.lessonDays(s, m)) if (c.date >= from && c.date <= yest && cell(s, c.date) === 'y' && !blockReason(s, c.date) && !skip.has(`${s.id}|${c.date}`)) out.push({ s, date: c.date });
         return out.sort((a, b) => a.date.localeCompare(b.date) || (startOf(a.s) ?? 0) - (startOf(b.s) ?? 0));
     }
     const introSeen = () => !!D().store.get(INTRO_KEY, false);
@@ -526,7 +535,7 @@
             if (b.dataset.lk === 'a') return openLesson(s, date, { mode: 'a', onDone: () => { if (d.markOf(s, date) !== 'empty') { lk.done.set(b.dataset.k, 'a'); U.render(); } } });
             el.querySelectorAll('[data-lk]').forEach(x => x.disabled = true);
             try { const r = await saveMark(s, date, true); lk.done.set(b.dataset.k, 'p'); if (r === 'queued') U.toast("Internet yo'q — telefonda saqlandi, keyin yuboriladi"); }
-            catch (err) { U.toast(err.message); }
+            catch (err) { U.toast(err.message); if (err.status >= 400 && err.status < 500) lockSkip(b.dataset.k); }
             U.render();
         });
     }
