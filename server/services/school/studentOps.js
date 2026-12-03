@@ -325,7 +325,9 @@ async function freeze(db, actor, studentId, body, now = new Date()) {
     const st = extraOf(row);
     const restart = rows.filter(r => r.status === 'restored' && r.payload?.continueFrom === 'restart').pop();
     const courseStart = restart ? S.dateStr(restart.from_date) : (st.startDate ? String(st.startDate).slice(0, 10) : null);
-    if (courseFreezes(rows, courseStart).length) throw fail(409, 'Kurs davomida faqat bir marta muzlatish mumkin');
+    // 3-dek (direktor): admin qoidadan tashqari qayta muzlata oladi — `force: true` bilan (sabab audit'ga yoziladi).
+    const forced = body.force === true && ADMIN_ROLES.has(actor.role);
+    if (courseFreezes(rows, courseStart).length && !forced) throw fail(409, 'Kurs davomida faqat bir marta muzlatish mumkin');
     const reason = reasonText(body.reason, 3);
     const { rows: ins } = await db.query(`INSERT INTO school_student_status (id,student_id,status,from_date,to_date,reason_code,reason,payload,actor_id,actor_name,actor_role)
         VALUES ($1,$2,'frozen',$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
@@ -338,7 +340,7 @@ async function freeze(db, actor, studentId, body, now = new Date()) {
     }
     extra.freezeShiftDays = Number(extra.freezeShiftDays || 0) + days;
     await writeExtra(db, studentId, extra);
-    await audit(db, studentId, 'freeze', { from, to, days, ...shift }, reason, actor);
+    await audit(db, studentId, 'freeze', { from, to, days, ...shift, ...(forced ? { forced: true } : {}) }, reason, actor);
     await syncLegacy(db, studentId, now);
     return ins[0];
 }
