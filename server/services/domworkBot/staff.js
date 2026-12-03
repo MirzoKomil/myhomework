@@ -163,7 +163,7 @@ async function action(db, identity, actionId, options={}) {
             AND ($1::boolean OR s.extra_data->>'managerId'=$2 OR EXISTS(SELECT 1 FROM leads l WHERE l.id=s.extra_data->'leadRef'->>'id' AND l.manager_id=$2 AND $2<>''))
             ORDER BY s.name LIMIT 500`, [identity.role === 'rop',identity.managerId || ''])).rows;
         if (actionId !== 'debtors') return rows.length ? `Jami: ${rows.length} ta o‘quvchi\n\n` + rows.slice(0,200).map(r => `${safe(r.name)} · ${safe(r.phone)}`).join('\n') : none;
-        const debtors = rows.filter(r => Number(r.extra_data?.debtAmount) > 0).sort((a,b) => Number(b.extra_data.debtAmount) - Number(a.extra_data.debtAmount));
+        const debtors = rows.filter(r => Number(r.extra_data?.debtAmount) > 0 && require('../../../js/attendanceRules').isActiveStudent(r)) // 3-dek: kursni to'xtatgan/muzlatilgan — qarzdor emas.sort((a,b) => Number(b.extra_data.debtAmount) - Number(a.extra_data.debtAmount));
         if (!debtors.length) return 'Qarzdor o‘quvchi yo‘q 🎉';
         const total = debtors.reduce((sum,r) => sum + Number(r.extra_data.debtAmount), 0);
         return `Qarzdorlar: ${debtors.length} ta · Jami qarz: ${money(total)}\n\n` + debtors.slice(0,150).map(r => `${safe(r.name)} · ${safe(r.phone)}\nQarz: ${money(r.extra_data.debtAmount)}${r.extra_data.paymentDueDate ? ' · Muddat: ' + safe(r.extra_data.paymentDueDate) : ''}`).join('\n\n');
@@ -196,7 +196,7 @@ async function action(db, identity, actionId, options={}) {
             WHERE language='russian' AND paid_date BETWEEN $1 AND $2 AND ${await require('./dailyReports').validReceipt(db,'payment_records')}`, [start,end])).rows[0];
         const counts = (await db.query("SELECT status,COUNT(*) AS count FROM leads WHERE language='russian' AND deleted_at IS NULL GROUP BY status ORDER BY status")).rows;
         let output=`Davr: ${start} — ${end}\nKirim: ${money(totals.amount)}\nTo‘lovlar soni: ${totals.count}\n\nLidlar bosqichlar bo‘yicha:\n`+stageLines(counts);
-        const debt=(await db.query(`SELECT s.extra_data FROM students s WHERE s.subject='russian' AND ${REAL}`)).rows.reduce((sum,r)=>sum+Math.max(0,Number(r.extra_data?.debtAmount)||0),0);
+        const debt=(await db.query(`SELECT s.extra_data FROM students s WHERE s.subject='russian' AND ${REAL}`)).rows.filter(r=>require('../../../js/attendanceRules').isActiveStudent(r)).reduce((sum,r)=>sum+Math.max(0,Number(r.extra_data?.debtAmount)||0),0);
         output+=`\nQoldiq qarz: ${money(debt)}`;
         if(identity.role==='admin' && actionId==='digest') {
             output+='\n\n'+await reports.academicDigest(db,start,end);
