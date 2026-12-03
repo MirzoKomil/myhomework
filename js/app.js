@@ -25639,7 +25639,21 @@ function _getClosedLeadsInPeriod(managerId, period) {
 // yopilgan ("tolov-yopildi") lidlar avvalgidek to'liq summasi bilan
 // hisoblanadi. "Bitimlar" (deals) soniga qisman to'lovlar qo'shilmaydi —
 // bu hali yopilmagan bitim, faqat pul summasiga hissa qo'shadi.
+// 3-dek (direktor): "Qarzdor (keyin to'laydi)" deb o'tkazilgan lidning birinchi to'lovi keyin To'lovlar orqali kiritiladi —
+// lid anketasi o'zgarmaydi. Reyting uchun o'quvchining birinchi tushumi olinadi (firstPayment*; eski yozuvlarda paymentCount=1 bo'lsa oxirgisi).
+let _dfpCache = { src: null, map: null };
+function _debtorFirstPay(l) {
+    if (normalizeLeadStatus(l.status) !== 'tolov-jarayonida' || l.paymentSurvey?.paymentType !== 'debtor') return null;
+    let list = []; try { list = getItem(STORAGE_KEYS.students, []) || []; } catch (e) { list = []; }
+    if (_dfpCache.src !== list) { const m = new Map(); for (const st of list) if (st && st.leadRef && st.leadRef.id) m.set(st.leadRef.id, st); _dfpCache = { src: list, map: m }; }
+    const st = _dfpCache.map.get(l.id);
+    if (!st || !st.paymentLedgerManaged) return null;
+    const amount = Number(st.firstPaymentAmount ?? (Number(st.paymentCount) === 1 ? st.paidAmount : 0)) || 0;
+    const date = st.firstPaymentDate || (Number(st.paymentCount) === 1 ? st.lastPaymentDate : null);
+    return amount > 0 && date ? { amount, date } : null;
+}
 function _isPartialInProgressLead(l) {
+    if (_debtorFirstPay(l)) return true;
     return normalizeLeadStatus(l.status) === 'tolov-jarayonida'
         && l.paymentSurvey?.paymentType === 'partial'
         && Number.isFinite(Number(l.paymentSurvey.paidAmount))
@@ -25647,6 +25661,7 @@ function _isPartialInProgressLead(l) {
 }
 
 function _getLeadRankingAmount(l) {
+    const dfp = _debtorFirstPay(l); if (dfp) return dfp.amount;
     if (_isPartialInProgressLead(l)) return Number(l.paymentSurvey.paidAmount) || 0;
     // 11-noyabr (direktor): summa kiritilmagan bitim tushumga 0 bo'lib kiradi (avval 1 500 000 taxminiy qo'shilardi —
     // ROP statistikasi esa 0 olardi). Bunday bitimlar _leadAmountMissing bilan sanalib, ogohlantirish ko'rsatiladi.
@@ -25664,6 +25679,7 @@ function _leadAmountMissing(l) {
 }
 
 function _getLeadRankingDate(l) {
+    const dfp = _debtorFirstPay(l); if (dfp) return dfp.date;
     if (_isPartialInProgressLead(l)) return l.paymentSurvey?.lastPaymentDate || l.createdAt;
     return l.paymentClosedSurvey?.closedDate || l.closedDate || l.createdAt;
 }
@@ -25700,6 +25716,7 @@ function getManagerSalesForPeriod(managerId, period) {
 // Oldingi oylar tarixi o'zgarmaydi. CAC va marketing hisobotlari _getClosedLeadsInPeriod'da qoladi.
 const SALE_RULE_FROM = '2026-11-01';
 function _getSaleDate(l) {
+    const dfp = _debtorFirstPay(l); if (dfp) return dfp.date;
     if (normalizeLeadStatus(l.status) === 'tolov-jarayonida') return l.paymentSurvey?.lastPaymentDate || l.createdAt;
     return l.paymentClosedSurvey?.closedDate || l.closedDate || l.createdAt;
 }

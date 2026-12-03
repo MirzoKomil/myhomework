@@ -282,7 +282,9 @@ async function receive(pool, actor, body) {
             total: paid + debt, tariff: Number(s.lessonDuration), form: amount === debt ? 'full' : 'partial', debt: debt - amount }, ctx, user);
         // Muzlatish (frozen) va status to'lovdan mustaqil: qarz to'langani muzlatilgan o'quvchini faollashtirmaydi.
         const extras = { paidAmount: paid + amount, debtAmount: debt - amount, lastPaymentDate: paidDate, paymentCount: (Number(s.paymentCount) || 0) + 1,
-            paymentLedgerManaged: true, paymentLedgerOpeningPaid: openingPaid, ...(debt === amount ? { paymentDueDate: '' } : {}) };
+            paymentLedgerManaged: true, paymentLedgerOpeningPaid: openingPaid, ...(debt === amount ? { paymentDueDate: '' } : {}),
+            // 3-dek: birinchi tushum (reyting — "Qarzdor" deb o'tkazilgan lidning sotuvi shu sana/summa bilan).
+            ...(!paid && !recorded && !s.firstPaymentDate ? { firstPaymentDate: paidDate, firstPaymentAmount: amount } : {}) };
         await db.query('UPDATE students SET extra_data=extra_data || $2::jsonb WHERE id=$1', [s.id, JSON.stringify(extras)]);
         // Keep authorship in lead history without replacing earlier manager/teacher comments.
         if (lead) {
