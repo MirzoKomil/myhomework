@@ -51,8 +51,8 @@ async function salesDay(db, date) {
     const ok = await validReceipt(db), month = date.slice(0, 7) + '-01';
     const mgrs = await managers(db);
     const pay = (await db.query(`SELECT p.id,p.manager_id,p.amount,p.source_key,p.student_id,p.lead_id,
-            (p.source_key LIKE 'lead:%' AND NOT EXISTS (SELECT 1 FROM payment_records q WHERE q.id<>p.id AND q.lead_id=p.lead_id AND q.source_key LIKE 'lead:%'
-                AND NOT q.legacy_review AND (q.created_at<p.created_at OR (q.created_at=p.created_at AND q.id<p.id)))) AS is_sale,
+            (p.lead_id IS NOT NULL AND COALESCE((p.snapshot->>'total')::numeric - p.debt_snapshot - p.amount, 0) <= 0 AND NOT EXISTS (SELECT 1 FROM payment_records q WHERE q.id<>p.id AND q.lead_id=p.lead_id
+                AND NOT q.legacy_review AND NOT EXISTS (SELECT 1 FROM payment_record_voids v WHERE v.record_id=q.id) AND (q.paid_date<p.paid_date OR (q.paid_date=p.paid_date AND (q.created_at<p.created_at OR (q.created_at=p.created_at AND q.id<p.id)))))) AS is_sale,
             TO_CHAR(p.paid_date,'YYYY-MM-DD') AS d
         FROM payment_records p WHERE p.language='russian' AND ${ok} AND p.paid_date BETWEEN $1::date AND $2::date`, [month, date])).rows;
     const plans = await json(db, 'individualSalesPlans');

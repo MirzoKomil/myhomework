@@ -192,8 +192,8 @@ async function teamMonth(db, today) {
 async function lastWeek(db, today) {
     const shift = n => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const from = shift(-7), to = shift(-1);
-    const r = (await db.query(`SELECT COALESCE(SUM(p.amount),0) AS s, COUNT(DISTINCT p.lead_id) FILTER (WHERE p.source_key LIKE 'lead:%'
-            AND NOT EXISTS(SELECT 1 FROM payment_records q WHERE q.lead_id=p.lead_id AND q.source_key LIKE 'lead:%' AND q.paid_date<$1::date)) AS sales,
+    const r = (await db.query(`SELECT COALESCE(SUM(p.amount),0) AS s, COUNT(DISTINCT p.lead_id) FILTER (WHERE p.lead_id IS NOT NULL AND COALESCE((p.snapshot->>'total')::numeric - p.debt_snapshot - p.amount, 0) <= 0
+            AND NOT EXISTS(SELECT 1 FROM payment_records q WHERE q.lead_id=p.lead_id AND NOT q.legacy_review AND NOT EXISTS (SELECT 1 FROM payment_record_voids v WHERE v.record_id=q.id) AND q.paid_date<$1::date)) AS sales,
         (SELECT h.name FROM payment_records x JOIN hr_employees h ON h.id=x.manager_id WHERE x.language='russian' AND ${await require('./dailyReports').validReceipt(db,'x')}
             AND x.paid_date BETWEEN $1::date AND $2::date GROUP BY h.id,h.name ORDER BY SUM(x.amount) DESC LIMIT 1) AS top
         FROM payment_records p WHERE p.language='russian' AND ${await require('./dailyReports').validReceipt(db,'p')} AND p.paid_date BETWEEN $1::date AND $2::date`, [from, to])).rows[0];

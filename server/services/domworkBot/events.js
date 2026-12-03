@@ -36,19 +36,22 @@ async function employee(db,id) {
 }
 // Sotuv statistikasi: bu to'lov o'quvchining birinchi to'lovimi (= yangi sotuv), menejerning oy natijasi va shaxsiy rejasi.
 async function saleStats(db,payment) {
-    // Sotuv = liddan kelgan birinchi tushum (lead:<id>:deposit yoki :closing). O'quvchining keyingi qarz to'lovlari — "to'lov tushdi".
-    const leadKey=/^lead:(.+):(deposit|closing)$/.exec(payment.source_key || '');
-    const prior=leadKey?(await db.query(`SELECT 1 FROM payment_records q WHERE q.id<>$1 AND q.source_key LIKE $2 AND NOT q.legacy_review
-        AND (q.created_at<$3 OR (q.created_at=$3 AND q.id<$1)) LIMIT 1`,[payment.id,'lead:'+leadKey[1]+':%',payment.created_at])).rows.length:1;
+    // Sotuv = lid/o'quvchining BIRINCHI tushumi (qaysi yo'l bilan kiritilganidan qat'i nazar — Moliya saleKinds bilan bir qoida, 3-dek).
+    // Keyingi to'lovlar — qarzdor to'lovi. Lidga bog'lanmagan tushum (eski o'quvchi) — sotuv emas.
+    const leadId=payment.lead_id||null;
+    const prior=leadId?(await db.query(`SELECT 1 FROM payment_records q WHERE q.id<>$1 AND q.lead_id=$2 AND NOT q.legacy_review AND NOT EXISTS (SELECT 1 FROM payment_record_voids v WHERE v.record_id=q.id)
+        AND (q.paid_date<$3::date OR (q.paid_date=$3::date AND (q.created_at<$4 OR (q.created_at=$4 AND q.id<$1)))) LIMIT 1`,[payment.id,leadId,payment.paid_date,payment.created_at])).rows.length:1;
     const month=policy.today().slice(0,7);
     const m=(await db.query(`SELECT COALESCE(SUM(amount),0) AS total,
-        COUNT(DISTINCT lead_id) FILTER (WHERE source_key LIKE 'lead:%' AND NOT EXISTS(SELECT 1 FROM payment_records q WHERE q.lead_id=p.lead_id
-            AND q.source_key LIKE 'lead:%' AND NOT q.legacy_review AND q.paid_date<$2::date)) AS sales
+        COUNT(DISTINCT lead_id) FILTER (WHERE lead_id IS NOT NULL AND COALESCE((p.snapshot->>'total')::numeric - p.debt_snapshot - p.amount, 0) <= 0 AND NOT EXISTS(SELECT 1 FROM payment_records q WHERE q.lead_id=p.lead_id
+            AND NOT q.legacy_review AND NOT EXISTS (SELECT 1 FROM payment_record_voids v WHERE v.record_id=q.id) AND q.paid_date<$2::date)) AS sales
         FROM payment_records p WHERE language='russian' AND ${await require('./dailyReports').validReceipt(db,'p')} AND manager_id=$1 AND paid_date>=$2::date`,[payment.manager_id,month+'-01'])).rows[0];
     const plans=(await db.query("SELECT data FROM json_data WHERE key='individualSalesPlans'")).rows[0]?.data;
     const plan=Number(require('./staff').personalPlan(plans,payment.manager_id,month)?.totalAmount)||0;
     const managerName=(await db.query('SELECT name FROM hr_employees WHERE id=$1',[payment.manager_id])).rows[0]?.name || '';
-    return {isSale:!prior,sales:Math.max(1,Number(m.sales)||0),monthSum:Number(m.total)||0,plan,managerName};
+    // Avval CRM'dan tashqarida to'langan qismi bor (eski o'quvchi) — birinchi yozilgan tushum ham sotuv emas.
+    const paidBefore=(Number(payment.snapshot?.total)||0)-(Number(payment.debt_snapshot)||0)-(Number(payment.amount)||0);
+    return {isSale:!prior&&!(paidBefore>0),sales:Math.max(1,Number(m.sales)||0),monthSum:Number(m.total)||0,plan,managerName};
 }
 // 14-noy: guruh xabarlari — haqiqiy to'lov sanasi, CRMga kiritilgan kun, qarz va kelishilgan sana, kechikish.
 const ymd=v=>{const m=/^(\d{4}-\d{2}-\d{2})/.exec(v instanceof Date?v.toISOString():String(v||''));return m?m[1]:'';};
