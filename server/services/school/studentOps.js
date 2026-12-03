@@ -39,10 +39,19 @@ async function writeExtra(db, id, extra) {
 async function bumpRev(db, id) {
     await db.query(`UPDATE students SET extra_data = COALESCE(extra_data,'{}'::jsonb) || jsonb_build_object('schoolRev', COALESCE((extra_data->>'schoolRev')::int,0)+1) WHERE id=$1`, [id]);
 }
+// 3-dek (direktor): jadval tarixi — eski dars kuni `to` sanasigacha (shu kun ham) amal qilgan. Davomat/maosh o'tgan kunlarni shu bo'yicha sanaydi.
+function pushScheduleHistory(extra, oldDay, newDay, from) {
+    if (oldDay == null || !T.isDate(String(from || ''))) return;
+    if (T.patternDays(oldDay).join() === T.patternDays(newDay).join()) return;
+    const to = T.addDays(from, -1);
+    const hist = (Array.isArray(extra.scheduleHistory) ? extra.scheduleHistory : []).filter(h => h && String(h.to) < to);
+    hist.push({ day: Number(oldDay), to });
+    extra.scheduleHistory = hist.slice(-24);
+}
 // db.saveStudents chaqiradi: CRM nusxasi eski bo'lsa (schoolRev kichik), server boshqaradigan maydonlar saqlanib qoladi.
 const SCHOOL_EXTRA = ['frozen', 'frozenAt', 'status', 'inactiveAt', 'paymentDueDate', 'pendingTeacherChange', 'passwordHash', 'mustChangePassword',
     'login', 'parentPhone', 'tariff', 'monthlyPrice', 'freezeShiftDays', 'progressArchivedAt', 'pendingScheduleChange', 'schoolRev',
-    'paymentDueHistory', 'comment', 'note'];
+    'paymentDueHistory', 'comment', 'note', 'scheduleHistory'];
 function protectSchoolFields(incoming, extra, existing) {
     if (!existing) return;
     const have = Number(existing.schoolRev || 0), sent = Number(incoming.schoolRev || 0);
@@ -160,7 +169,7 @@ async function applyEdit(db, actor, studentId, changes, reason, { requestId = nu
             // Kelajak sanadan: shu kungacha eski jadval, keyin yangisi (applyDue yozadi).
             extra.pendingScheduleChange = { day, time, duration: dur, from };
             diff.schedule[1] += ` · ${from} dan`;
-        } else { cols.lesson_day_of_week = day; cols.lesson_time = time; cols.lesson_duration = dur; delete extra.pendingScheduleChange; }
+        } else { pushScheduleHistory(extra, st.day, day, from); cols.lesson_day_of_week = day; cols.lesson_time = time; cols.lesson_duration = dur; delete extra.pendingScheduleChange; }
     }
     if (!Object.keys(diff).length) return { changed: false };
     const sets = Object.keys(cols).map((k, i) => `${k}=$${i + 2}`);
@@ -478,8 +487,14 @@ async function changeTeacher(db, actor, studentId, body, { requestId = null, now
     // students.teacher_id sana kelganda almashtiriladi (applyDue) — bugungi sana bo'lsa darhol.
     // Darhol kuchga kiradigan almashtirish eski rejalashtirilgan almashtirishni bekor qiladi — aks holda
     // u o'z sanasi kelganda o'quvchini eski ustozga qaytarib qo'yardi (Xusniddin, 2-noyabr).
-    if (from <= T.nowLocal(now).date) await db.query(`UPDATE students SET teacher_id=$2, lesson_day_of_week=$3, lesson_time=$4,
+    if (from <= T.nowLocal(now).date) {
+        await db.query(`UPDATE students SET teacher_id=$2, lesson_day_of_week=$3, lesson_time=$4,
         extra_data = COALESCE(extra_data, '{}'::jsonb) - 'pendingTeacherChange' WHERE id=$1`, [studentId, teacherId, day, time]);
+        // Jadval ham o'zgargan bo'lsa — eski kunlar tarixga (o'tgan sanadan almashtirishda o'tgan kunlar eski jadvalda qoladi).
+        const ex = extraOf(await lockStudent(db, studentId)).extra; const before = JSON.stringify(ex.scheduleHistory || null);
+        pushScheduleHistory(ex, st.day, day, from);
+        if (JSON.stringify(ex.scheduleHistory || null) !== before) await writeExtra(db, studentId, ex);
+    }
     else await db.query('UPDATE students SET extra_data = extra_data || $2::jsonb WHERE id=$1',
         [studentId, JSON.stringify({ pendingTeacherChange: { teacherId, from, day, time } })]);
     // Qoplanmagan darslar: eski ustoz oxirgi kungacha qoplaydi, keyin yangisiga o'tadi.
@@ -505,16 +520,50 @@ async function syncLegacy(db, studentId, now = new Date()) {
     const ps = extra.pendingScheduleChange;
     if (ps && ps.from <= today) {
         await db.query('UPDATE students SET lesson_day_of_week=$2, lesson_time=$3, lesson_duration=$4 WHERE id=$1', [studentId, ps.day, ps.time, ps.duration]);
+        pushScheduleHistory(extra, row.lesson_day_of_week, ps.day, ps.from);
         delete extra.pendingScheduleChange;
     }
     const pend = extra.pendingTeacherChange;
     if (pend && pend.from <= today) {
         await db.query('UPDATE students SET teacher_id=$2, lesson_day_of_week=$3, lesson_time=$4 WHERE id=$1', [studentId, pend.teacherId, pend.day, pend.time]);
+        if (pend.day != null) pushScheduleHistory(extra, row.lesson_day_of_week, pend.day, pend.from);
         delete extra.pendingTeacherChange;
     }
     if (JSON.stringify(extra) !== before) await writeExtra(db, studentId, extra);
 }
+// 3-dek: bir martalik — jadval tarixini audit yozuvlaridan tiklash (oktyabrdan beri "Jadval" o'zgarishlari). Belgi: json_data 'scheduleHistoryBackfill'.
+async function backfillScheduleHistory(db) {
+    const done = (await db.query("SELECT 1 FROM json_data WHERE key='scheduleHistoryBackfill'")).rows.length;
+    if (done) return 0;
+    const DAY = { Du: 1, Se: 2, Ch: 3, Pa: 4, Ju: 5, Sh: 6, Ya: 7 };
+    const rows = (await db.query(`SELECT student_id, changes, created_at FROM school_student_audit
+        WHERE action='edit' AND changes ? 'schedule' AND created_at >= '2026-10-01' ORDER BY created_at, id`)).rows;
+    const byStudent = new Map();
+    for (const r of rows) {
+        const ch = typeof r.changes === 'string' ? JSON.parse(r.changes) : r.changes, sc = ch && ch.schedule;
+        if (!Array.isArray(sc) || sc.length < 2) continue;
+        const oldDay = DAY[String(sc[0]).split(/[·\s]/)[0]], newDay = DAY[String(sc[1]).split(/[·\s]/)[0]];
+        if (!oldDay || !newDay) continue;
+        const m = /(\d{4}-\d{2}-\d{2}) dan/.exec(String(sc[1]));
+        const from = m ? m[1] : T.nowLocal(new Date(r.created_at)).date;
+        if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+        byStudent.get(r.student_id).push({ oldDay, newDay, from });
+    }
+    let n = 0;
+    for (const [id, list] of byStudent) {
+        const row = (await db.query('SELECT * FROM students WHERE id=$1 FOR UPDATE', [id])).rows[0];
+        if (!row) continue;
+        const extra = extraOf(row).extra, before = JSON.stringify(extra.scheduleHistory || null);
+        for (const x of list.sort((a, b) => a.from.localeCompare(b.from))) pushScheduleHistory(extra, x.oldDay, x.newDay, x.from);
+        if (JSON.stringify(extra.scheduleHistory || null) !== before) { await writeExtra(db, id, extra); n++; }
+    }
+    await db.query(`INSERT INTO json_data (key, data) VALUES ('scheduleHistoryBackfill', $1::jsonb) ON CONFLICT (key) DO NOTHING`, [JSON.stringify({ at: new Date().toISOString(), students: n })]);
+    return n;
+}
 async function applyDue(db, now = new Date()) {
+    await db.query('SAVEPOINT sched_hist');
+    try { await backfillScheduleHistory(db); await db.query('RELEASE SAVEPOINT sched_hist'); }
+    catch (e) { await db.query('ROLLBACK TO SAVEPOINT sched_hist'); console.error('[school] scheduleHistory backfill', e.message); }
     const ids = (await db.query(`SELECT DISTINCT student_id FROM school_student_status WHERE cancelled_at IS NULL
         UNION SELECT id FROM students WHERE extra_data ? 'pendingTeacherChange' OR extra_data ? 'pendingScheduleChange'`)).rows.map(r => r.student_id);
     for (const id of ids) await syncLegacy(db, id, now);
