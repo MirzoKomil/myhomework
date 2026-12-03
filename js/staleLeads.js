@@ -14,7 +14,8 @@
     const g = n => typeof window[n] === 'function';
     const DAY = 86400000, CALL_WINDOW = DAY, GRACE_MS = 5 * 60000;
     // "Keyinroq gaplashamiz": ko'pi bilan CB_MAX marta, CB_MAX_DAYS kun ichidagi vaqtga; vaqt o'tib CB_GRACE ichida hal qilinmasa — qulf.
-    const CB_MAX = 2, CB_MAX_DAYS = 3, CB_GRACE = 2 * 3600000;
+    const CB_MAX = 4, // 3-dek (direktor): 2 dan 4 ga — mijozlar ba'zan ko'proq so'raydi
+          CB_MAX_DAYS = 3, CB_GRACE = 2 * 3600000;
     const DEFAULT = { warnDays: 3, lockDays: 5, callsPerDay: 30, newWarnHours: 8, newLockHours: 12, workStart: 10, workEnd: 20 };
     const HOUR = 3600000, TZ_OFF = 5 * HOUR;
     const CLOSED = new Set(['tolov-yopildi', 'muvaffaqiyatsiz-sotuv', 'sifatsiz-lidlar']);
