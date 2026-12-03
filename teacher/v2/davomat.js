@@ -86,6 +86,10 @@
         const n = today();
         if (date.slice(0, 7) < n.month) return `${cap(monName(date.slice(0, 7)))} yopilgan — tuzatish admin orqali`;
         if (!countsOn(s, date)) return s.frozen || inactiveOf(s)?.state === 'frozen' ? "O'sha kuni o'quvchi muzlatilgan — davomat qo'yilmaydi" : "O'sha kuni o'quvchi faol emas — davomat qo'yilmaydi";
+        // 3-dek: ustoz almashgan — o'sha kun boshqa ustozniki (server assertTeacherOwnsDay bilan bir qoida).
+        { const me = D().S.me?.id; let who = null, best = '';
+          for (const h of s.teacherHistory || []) { const f = String(h.from ?? h.fromDate ?? '').slice(0, 10); if (f && f <= date && f >= best) { best = f; who = h.teacherId ?? null; } }
+          if (me && who && who !== me) return `O'sha kuni o'quvchi boshqa ustozda edi — bu kun uning davomatiga kiradi`; }
         if (date > n.date) return "Kelajakdagi darsga davomat qo'yilmaydi";
         if (date === n.date) { const a = startOf(s); if (a != null && n.min < a - MARK_BEFORE) return `Dars hali boshlanmagan — davomat ${D().hm(Math.max(0, a - MARK_BEFORE))} dan qo'yiladi`; }
         return null;
