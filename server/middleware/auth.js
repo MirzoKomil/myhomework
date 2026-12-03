@@ -86,6 +86,11 @@ async function studentAuthOptional(req, res, next) {
         return res.status(401).json({ error: 'Sessiya tugagan, qaytadan kiring' });
     }
     if (payload.role !== 'student') return next();
+    // 3-dek: kurs tugaganiga 30 kun bo'lgan o'quvchining eski sessiyasi ham yopiladi (ilova login sahifasiga qaytadi).
+    try {
+        const gate = require('../services/studentAccessGate');
+        if (await gate.isClosed(require('../db').pool, payload.id)) return res.status(401).json({ error: gate.MSG, code: 'COURSE_CLOSED' });
+    } catch (e) { /* tekshirib bo'lmasa — to'smaymiz */ }
     if (payload.jti) {
         const { findSessionByJti, touchSession } = require('../db');
         const session = await findSessionByJti(payload.jti);
