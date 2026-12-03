@@ -106,6 +106,16 @@
     const CONTACT_CAP = 13;
     // O'quvchining dars kunlari (Du·Ch·Ju yoki Se·Pa·Sh); jadvali bo'lmasa ustoz shabloni.
     function studentLessonDays(month, student, pattern) {
+        // 3-dek: jadval tarixi (scheduleHistory) — oy o'rtasida jadval o'zgarsa, har kun o'sha paytdagi jadval bo'yicha.
+        if (Array.isArray(student?.scheduleHistory) && student.scheduleHistory.length && student.lessonDayOfWeek != null) {
+            const [y, m] = month.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+            const hist = student.scheduleHistory.filter(h => h && h.to && Number(h.day) >= 1).sort((a, b) => String(a.to).localeCompare(String(b.to)));
+            const pat = x => [1, 3, 5].includes(x) ? [1, 3, 5] : [2, 4, 6].includes(x) ? [2, 4, 6] : x === 7 ? [7] : (pattern === 'tts' ? [2, 4, 6] : [1, 3, 5]);
+            return Array.from({ length: last }, (_, i) => i + 1).filter(day => {
+                const date = `${month}-${String(day).padStart(2, '0')}`, h = hist.find(x => date <= String(x.to));
+                return pat(h ? Number(h.day) : Number(student.lessonDayOfWeek)).includes(new Date(Date.UTC(y, m - 1, day)).getUTCDay() || 7);
+            });
+        }
         const d = Number(student?.lessonDayOfWeek);
         const p = [1, 3, 5].includes(d) ? 'mwf' : [2, 4, 6].includes(d) ? 'tts' : pattern;
         if (d === 7) { const [y, m] = month.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
