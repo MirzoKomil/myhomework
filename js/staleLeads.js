@@ -104,7 +104,9 @@
         }
         return out;
     }
-    const hasRecentCall = (l, now = Date.now()) => callsOf(l).some(c => now - c.t <= CALL_WINDOW && c.t <= now + 60000);
+    // 3-dek: telefon raqami yo'q lid (faqat Telegram @username) — qo'ng'iroq sharti yo'q (server bilan bir xil).
+    const noPhone = l => String(l?.phone || '').replace(/\D/g, '').length < 9;
+    const hasRecentCall = (l, now = Date.now()) => noPhone(l) || callsOf(l).some(c => now - c.t <= CALL_WINDOW && c.t <= now + 60000);
     // "Keyinroq gaplashishni so'radi" yozuvlari (vaqt bo'yicha): { t — yozilgan, at — kelishilgan vaqt }.
     const callbacksOf = l => (Array.isArray(l?.comments) ? l.comments : []).filter(c => c && c.type === 'follow-up-reminder' && c.callback && ts(c.reminderAt))
         .map(c => ({ t: ts(c.createdAt), at: ts(c.reminderAt) })).sort((a, b) => a.t - b.t);

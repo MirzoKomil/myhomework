@@ -79,7 +79,10 @@ async function saveRules(pool, patch, langs) {
 const ts = v => { const t = typeof v === 'number' ? v : Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };
 // Dalil vaqti — server qabul qilgan vaqt (serverAt). Telefon soati noto'g'ri bo'lsa ham ishlaydi.
 // serverAt yo'q eski izohlar uchun telefon vaqti keng chegarada qabul qilinadi.
+// 3-dek (direktor): telefon raqami yo'q lid (masalan, faqat Telegram @username) — qo'ng'iroq qilib bo'lmaydi, shart qo'yilmaydi.
+const noPhone = lead => String(lead?.phone || '').replace(/\D/g, '').length < 9;
 function hasRecentCall(lead, now = Date.now()) {
+    if (noPhone(lead)) return true;
     return (Array.isArray(lead?.comments) ? lead.comments : []).some(c => {
         if (!c || !CALL_EVIDENCE_TYPES.has(c.type)) return false;
         const s = ts(c.serverAt);
@@ -110,7 +113,7 @@ function assertCallBeforeSifatsiz(existing, incoming, role) {
 // "Keyinroq gaplashishni so'radi" (telefonni oldi): "follow-up-reminder" + callback: true (js/staleLeads.js bilan bir xil).
 // Ko'pi bilan CALLBACK_MAX marta, CALLBACK_MAX_DAYS kun ichidagi vaqtga. Kelishilgan vaqtdan CALLBACK_GRACE_MS o'tib
 // ham lid bog'lanishdan oldingi bosqichda tursa — u yana "qotgan" (qulf) hisoblanadi.
-const CALLBACK_MAX = 2, CALLBACK_MAX_DAYS = 3, CALLBACK_GRACE_MS = 2 * 60 * 60 * 1000, DAY_MS = 24 * 60 * 60 * 1000;
+const CALLBACK_MAX = 4, CALLBACK_MAX_DAYS = 3, CALLBACK_GRACE_MS = 2 * 60 * 60 * 1000, DAY_MS = 24 * 60 * 60 * 1000;
 const callbacksOf = lead => (Array.isArray(lead?.comments) ? lead.comments : [])
     .filter(c => c && c.type === 'follow-up-reminder' && c.callback && ts(c.reminderAt))
     .map(c => ({ id: c.id, t: ts(c.createdAt), at: ts(c.reminderAt) })).sort((a, b) => a.t - b.t);
