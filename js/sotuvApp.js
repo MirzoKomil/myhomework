@@ -129,7 +129,15 @@
         }
         if (s === 'sinov-darsida') { const t = trialAt(l); if (t) return { text: 'Sinov · ' + when(t).toLowerCase(), tone: t < now ? 'amber' : 'green', sort: 2, t }; }
         if (s === 'keyin-sotib-olmoqchi') { const c = l.deferredPurchaseSurvey?.contactDate; if (c) return { text: 'Qoʻngʻiroq · ' + (g('formatDateShort') ? formatDateShort(c) : c), tone: 'gray', sort: 4, t: parseT(c) }; }
-        if (s === 'tolov-jarayonida') { const p = l.paymentSurvey || {}; const v = p.debtAmount || p.amount || p.totalAmount; if (v) return { text: num(v) + ' kutilmoqda', tone: 'amber', sort: 3, t: 0 }; }
+        if (s === 'tolov-jarayonida') {
+            // 3-dek: o'quvchiga aylangan bo'lsa — haqiqiy qolgan qarz (To'lovlar reyestri bo'yicha), lid anketasidagi boshlang'ich summa emas.
+            let st = null; try { st = (getItem(STORAGE_KEYS.students, []) || []).find(x => x && x.leadRef && x.leadRef.id === l.id); } catch (e) { st = null; }
+            if (st && st.paymentLedgerManaged && st.debtAmount != null) {
+                const d = Number(st.debtAmount) || 0;
+                return d > 0 ? { text: num(d) + ' qarz qoldi', tone: 'amber', sort: 3, t: 0 } : { text: 'Toʻliq toʻlandi', tone: 'green', sort: 4, t: 0 };
+            }
+            const p = l.paymentSurvey || {}; const v = p.debtAmount || p.amount || p.totalAmount; if (v) return { text: num(v) + ' kutilmoqda', tone: 'amber', sort: 3, t: 0 };
+        }
         if (s === 'tolov-yopildi') { const v = l.paymentClosedSurvey?.actualAmount || l.paymentClosedSurvey?.totalAmount || l.paymentSurvey?.totalAmount; return { text: (v ? num(v) + ' · ' : '') + (l.closedDate || l.paymentClosedSurvey?.closedDate ? formatShort(l.closedDate || l.paymentClosedSurvey.closedDate) : 'yopildi'), tone: 'green', sort: 5, t: -(parseT(l.closedDate) || 0) }; }
         if (s === 'muvaffaqiyatsiz-sotuv') return { text: l.failedSaleReason?.label || 'Sabab koʻrsatilmagan', tone: 'gray', sort: 6, t: 0 };
         if (s === 'sifatsiz-lidlar') return { text: l.sifatsizReason?.label || 'Sifatsiz', tone: 'gray', sort: 6, t: 0 };
