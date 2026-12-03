@@ -148,9 +148,10 @@ function dayView(ctx, teacherId, date) {
     for (const b of breaks) items.push(b);
     items.sort((a, b) => a.start - b.start);
     // Sinovga ochiq bo'sh joy: ish vaqti − (dars, sinov, qoplash, yopilgan, faqat-qoplash).
-    // Muzlatilgan o'quvchi joyi ("reserved") faqat sinovga ochiq bo'ladi.
+    // Muzlatilgan o'quvchi joyi ("reserved") bo'sh hisoblanadi — sinovga ham, doimiy darsga ham (3-dek, direktor:
+    // muzlagan o'quvchi qaytganda boshqa vaqtga qo'yiladi).
     const hard = items.filter(i => i.kind !== 'reserved');
-    const lessonBusy = items.filter(i => i.kind !== 'break');
+    const lessonBusy = items.filter(i => i.kind !== 'break' && i.kind !== 'reserved');
     const free = T.subtract(T.merge(work.map(w => ({ start: w.start, end: w.end }))), [...lessonBusy, ...makeupOnly]);
     const trialFree = T.subtract(work.filter(w => w.trialOpen).map(w => ({ start: w.start, end: w.end })), [...hard, ...makeupOnly]);
     const makeupFree = T.subtract(work.map(w => ({ start: w.start, end: w.end })), hard.filter(i => i.kind !== 'makeup_only' && i.kind !== 'break'));
