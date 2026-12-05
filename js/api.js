@@ -276,15 +276,39 @@ async function apiLogout() {
     clearSession();
 }
 
+// 5-dek (direktor): telefonda chek yuklash "Failed to fetch" bilan uzilardi (katta rasm + sekin internet,
+// yoki Telegram/galereyadan olingan fayl ochilmay qolishi). Endi: rasm kichraytiriladi (eng uzun tomoni 2000px, JPEG),
+// fayl xotiraga o'qib olinadi va tarmoq uzilsa 2 marta qayta urinadi.
+async function _uploadPrepare(file) {
+    let blob = file;
+    try { blob = new Blob([await file.arrayBuffer()], { type: file.type || 'application/octet-stream' }); }
+    catch (e) { throw new Error('Faylni ochib bo‘lmadi — rasmni telefon xotirasiga saqlab, qaytadan tanlang'); }
+    if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size > 1.5 * 1024 * 1024 && typeof createImageBitmap === 'function') {
+        try {
+            const bmp = await createImageBitmap(blob), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+            const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+            c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+            const out = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+            if (out && out.size < blob.size) return { blob: out, name: String(file.name || 'chek').replace(/\.\w+$/, '') + '.jpg' };
+        } catch (e) { /* kichraytirib bo'lmasa — asl fayl */ }
+    }
+    return { blob, name: file.name || 'fayl' };
+}
 async function apiUploadFile(file) {
     const token = getToken();
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: token ? { 'Authorization': 'Bearer ' + token } : {},
-        body: formData
-    });
+    const prep = await _uploadPrepare(file);
+    let res;
+    for (let i = 0; ; i++) {
+        const formData = new FormData();
+        formData.append('file', prep.blob, prep.name);
+        try {
+            res = await fetch('/api/upload', { method: 'POST', headers: token ? { 'Authorization': 'Bearer ' + token } : {}, body: formData });
+            break;
+        } catch (e) {
+            if (i >= 2) throw new Error('Internet uzildi — chek yuklanmadi. Internetni tekshirib, qayta bosing');
+            await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+        }
+    }
     if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'Yuklash xatoligi' }));
         throw new Error(err.error || 'Yuklash xatoligi');
