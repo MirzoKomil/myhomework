@@ -11,6 +11,7 @@ const CALL_EVIDENCE_TYPES = new Set(['call-attempt', 'contact-fail']);
 const CALL_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PRE_CONTACT = new Set(['yangi-lidlar', 'boglanishga-urinilmoqda']);
 
+const TZ_OFF = 5 * 60 * 60 * 1000;
 function cleanRule(r) {
     const w = Math.round(Number(r?.warnDays)), l = Math.round(Number(r?.lockDays));
     const warnDays = Number.isFinite(w) && w >= 1 && w <= 60 ? w : DEFAULT_RULE.warnDays;
@@ -26,7 +27,12 @@ function cleanRule(r) {
     let workStart = Number.isFinite(ws) && ws >= 0 && ws <= 22 ? ws : DEFAULT_RULE.workStart;
     let workEnd = Number.isFinite(we) && we >= 1 && we <= 24 ? we : DEFAULT_RULE.workEnd;
     if (workEnd <= workStart) { workStart = DEFAULT_RULE.workStart; workEnd = DEFAULT_RULE.workEnd; }
-    return { warnDays, lockDays, callsPerDay, newWarnHours, newLockHours, workStart, workEnd };
+    // 5-dek (direktor): menejer bo'yicha vaqtincha qulfsiz kun — { managerId: 'YYYY-MM-DD' } (shu kun oxirigacha). O'tganlari tashlanadi.
+    const pause = {}, today = new Date(Date.now() + TZ_OFF).toISOString().slice(0, 10);
+    for (const [k, v] of Object.entries(r?.pause && typeof r.pause === 'object' ? r.pause : {})) {
+        if (/^[\w.-]{1,80}$/.test(k) && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) && String(v) >= today) pause[k] = String(v);
+    }
+    return { warnDays, lockDays, callsPerDay, newWarnHours, newLockHours, workStart, workEnd, pause };
 }
 
 // Ish vaqtidagi millisekundlar (Toshkent UTC+5, yozgi vaqt yo'q). js/staleLeads.js workMs bilan bir xil.
@@ -69,7 +75,7 @@ async function saveRules(pool, patch, langs) {
     for (const lang of ['english', 'russian']) {
         if (!patch?.[lang]) continue;
         if (langs && !langs.includes(lang)) continue; // ROP faqat o'z tili
-        current[lang] = cleanRule(patch[lang]);
+        current[lang] = cleanRule(patch[lang].pause ? patch[lang] : { ...patch[lang], pause: current[lang]?.pause }); // ROP oynasi pause'ni o'chirib yubormasin
     }
     await pool.query(`INSERT INTO json_data (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data`,
         [KEY, JSON.stringify(current)]);

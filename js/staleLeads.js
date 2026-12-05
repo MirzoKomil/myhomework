@@ -121,6 +121,9 @@
     }
     function compute(now = Date.now()) {
         const r = ruleFor(lang()), warn = [], lock = [], warnNew = [];
+        // 5-dek: direktor/ROP shu menejerga bugun qulfsiz ishlashga ruxsat bergan (rule.pause[managerId] >= bugun).
+        const pz = r.pause && r.pause[String(user().linkedManagerId)], tdy = new Date(now + 5 * HOUR).toISOString().slice(0, 10);
+        if (pz && pz >= tdy) return { rule: r, warn, lock, warnNew };
         for (const l of myLeads()) {
             const s = st(l);
             if (!PRE.has(s)) continue;
