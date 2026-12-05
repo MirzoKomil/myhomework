@@ -124,6 +124,8 @@
         for (const l of myLeads()) {
             const s = st(l);
             if (!PRE.has(s)) continue;
+            // 5-dek (direktor): telefon raqami yo'q lid (organik, faqat Telegram) qulfga kirmaydi — unga qo'ng'iroq qilib bo'lmaydi.
+            if (noPhone(l)) continue;
             // Telefonni olgan, keyinroq gaplashishni so'ragan: "olmadi" kunlari endi sanalmaydi. Kelishilgan vaqtdan
             // CB_GRACE o'tib ham natija yozilmagan bo'lsa (lid hali bog'lanishdan oldingi bosqichda) — qulf.
             const cb = lastCallback(l);
