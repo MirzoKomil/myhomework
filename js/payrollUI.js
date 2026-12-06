@@ -128,7 +128,14 @@
             <div class="payroll-table-wrap"><table class="payroll-table"><thead><tr><th>Xodim</th><th>Davr</th><th>Asosiy parametrlar</th><th>Bonus / qo‘shimcha</th><th>Jami</th><th>Holat</th></tr></thead><tbody>
             ${result.rows.map(row => `<tr>
                 <td data-label="Xodim"><div class="payroll-person">${row.avatar ? `<img src="${esc(row.avatar)}" alt="">` : `<span class="payroll-avatar">${esc(String(row.name || '?').trim().split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase())}</span>`}<div><strong>${esc(row.name)}</strong><small>${esc(row.roleLabel)}</small></div></div></td>
-                <td data-label="Davr">${esc(typeof formatDateShort === 'function' ? formatDateShort(result.period.start) : result.period.start)}<br>${esc(typeof formatDateShort === 'function' ? formatDateShort(result.period.end) : result.period.end)}</td>
+                <td data-label="Davr">${(() => { const fd = v => esc(typeof formatDateShort === 'function' ? formatDateShort(v) : v), w = row.payWindow;
+                    if (!w) return `${fd(result.period.start)}<br>${fd(result.period.end)}`;
+                    return (w.start > w.end ? '<small>Bu davr CRM’dan tashqarida yopilgan</small>' : `${fd(w.start)}<br>${fd(w.end)}`)
+                        + (w.cycleDay > 1 ? `<small>Har oy ${w.cycleDay}-sanadan</small>` : '') + (w.settledThrough ? `<small>${fd(w.settledThrough)} gacha berilgan</small>` : ''); })()}
+                    ${row.role === 'teacher' || row.role === 'assistant' ? `<details class="payroll-cycle"><summary>Davrni sozlash</summary><form data-pay-cycle="${esc(row.employeeId)}">
+                        <label>Hisob boshlanadigan kun (1 — oddiy oy)<input class="form-control-sm" name="cycleDay" type="number" min="1" max="28" value="${Number(row.payWindow?.cycleDay) || 1}"></label>
+                        <label>Shu sanagacha CRM’dan tashqarida berilgan<input class="form-control-sm" name="settledThrough" type="date" value="${esc(row.payWindow?.settledThrough || '')}"></label>
+                        <button class="btn-secondary-sm" type="submit">Saqlash</button></form></details>` : ''}</td>
                 <td data-label="Parametrlar">Fiksa: ${money(row.fixed)}<br>${row.role === 'sales' || row.role === 'rop' ? `Aylanma: ${money(row.turnover)}<br>Ulush: ${money(row.commission)}` : `${studentsTxt(row)} · ${row.lessons || 0} dars`}
                     ${row.role === 'rop' ? `<br>Toza aylanma: ${money(row.cleanTurnover)}<br>Reja: ${Number(row.completion).toFixed(1)}% · ulush ${row.rate}%${row.blocked ? '<p class="payroll-alert">Reja tasdiqlanmagan</p>' : ''}` : ''}
                     ${row.mainTotal !== undefined ? `<p>Asosiy: ${money(row.mainTotal)} · ${row.mainLessons} dars<br>Yordamchi: ${money(row.assistantTotal)} · ${row.assistantLessons} dars</p>` : ''}
@@ -158,6 +165,15 @@
                 ? '0 so‘mlik davr hisobini yopasizmi? Qarzdorlik keyingi davr uchun tuzatish sifatida tekshiriladi. Kassadan pul yechilmaydi.'
                 : 'Pul xodimga haqiqatan berildimi? Hisob va qoʻlga summa (jarima ayirilgan, “Toza oy” qoʻshilgan) shu paytda muzlatiladi — kassa chiqimi shu summada yoziladi. Kassadan pul avtomatik yechilmaydi.')) return;
             action(root, button, async () => { await api('transactions/' + encodeURIComponent(button.dataset.payrollPaid) + '/paid', {}); await load('maoshlar', true); });
+        }; });
+        body.querySelectorAll('[data-pay-cycle]').forEach(form => { form.onsubmit = event => {
+            event.preventDefault();
+            const fd = new FormData(form), button = form.querySelector('button');
+            action(root, button, async () => {
+                await apiFetch('/api/payroll/cycles/' + encodeURIComponent(form.dataset.payCycle), { method: 'PUT',
+                    body: JSON.stringify({ cycleDay: Number(fd.get('cycleDay')) || 1, settledThrough: fd.get('settledThrough') || null }) });
+                await load('maoshlar', true);
+            });
         }; });
         body.querySelectorAll('[data-adjustment-source]').forEach(button => { button.onclick = () => {
             const proposal = result.corrections.find(c => c.sourceTransactionId === button.dataset.adjustmentSource);
