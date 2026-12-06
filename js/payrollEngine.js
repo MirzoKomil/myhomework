@@ -188,7 +188,9 @@
             // Faqat 'approved-v1' oylaridan (2026-10) — eski to'langan oylar qayta narxlanmaydi.
             const statusRows = byMakeups && source.studentStatus ? source.studentStatus[s.id] : null;
             const activeDay = d => !statusRows || !rules() || rules().lessonCountsOn(s, statusRows, d);
-            const inRange = d => d && inPeriod(d, p) && d >= block.start && d <= block.end && (!hire || d >= hire) && (!studentStart || d >= studentStart) && activeDay(d);
+            // Xodimning o'z maosh oynasi (masalan 26 → 25 sikli yoki "shu sanagacha CRM'dan tashqarida to'langan") — server payroll.js beradi.
+            const win = employee.payWindow;
+            const inRange = d => d && inPeriod(d, p) && (!win || (d >= win.start && d <= win.end)) && d >= block.start && d <= block.end && (!hire || d >= hire) && (!studentStart || d >= studentStart) && activeDay(d);
             const studentDays = byMakeups ? new Set(studentDayList) : null;
             const presentDays = Object.entries(entries).filter(([day, present]) => {
                 const d = date(block.key + '-' + String(day).padStart(2, '0'));
@@ -313,9 +315,11 @@
                 commission = money(turnover * settings.sales.commission / 100);
                 bonus = money(facts.bonusByManager[e.id] || 0);
             } else {
-                academic = teacherPay(e, source, p, settings);
+                // payPeriod: xodimning maosh oynasini qamrovchi kengaytirilgan davr (oldingi oy ham), payWindow ichidagi kunlargina sanaladi.
+                const tp = e.payPeriod ? period(e.payPeriod.start, e.payPeriod.end) : p;
+                academic = teacherPay(e, source, tp, settings);
                 if (r === 'teacher' && (e.dualRole === true || source.academicPolicy === 'dual-role-v1')) {
-                    const main = academic, assistant = teacherPay(e, source, p, settings, 'assistant');
+                    const main = academic, assistant = teacherPay(e, source, tp, settings, 'assistant');
                     const studentIds = new Set([...main.breakdown, ...assistant.breakdown].map(b => b.studentId));
                     academic = { total: main.total + assistant.total, lessons: main.lessons + assistant.lessons,
                         studentCount: studentIds.size, mainTotal: main.total, assistantTotal: assistant.total,
@@ -326,7 +330,8 @@
             }
             if (e._correctionOnly) { fixed = 0; commission = 0; bonus = 0; turnover = 0; academic = {}; }
             const row = { employeeId: e.id, name: e.name, avatar: e.avatar || '', role: r, roleLabel: ROLES[r],
-                fixed, turnover, commission, bonus, ...academic, total: fixed + commission + bonus + (academic.total || 0) };
+                fixed, turnover, commission, bonus, ...academic, ...(e.payWindow && r !== 'sales' ? { payWindow: { ...e.payWindow } } : {}),
+                total: fixed + commission + bonus + (academic.total || 0) };
             rows.push(withAdjustments(row, adjustmentsByEmployee[e.id]));
         }
         for (const snapshot of paidSnapshots) {
