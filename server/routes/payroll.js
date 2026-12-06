@@ -29,6 +29,8 @@ router.get('/settings', handle(req => service.transaction(pool, async db => {
 router.put('/settings', handle(req => service.saveSettings(pool, req.user, req.body?.language, req.body?.data, req.body?.revision)));
 router.get('/preview', handle(req => service.preview(pool, req.user, req.query)));
 router.post('/confirm-plan', handle(req => service.confirmPlan(pool, req.user, req.body || {})));
+router.get('/cycles', handle(req => service.listCycles(pool, req.user)));
+router.put('/cycles/:employeeId', handle(req => service.saveCycle(pool, req.user, req.params.employeeId, req.body || {})));
 router.post('/accrue', handle(req => service.accrue(pool, req.user, req.body || {})));
 router.post('/transactions/:id/paid', handle(req => service.markPaid(pool, req.user, req.params.id)));
 router.post('/adjustments/:sourceId/review', handle(req => service.reviewAdjustment(pool, req.user, req.params.sourceId, req.body || {})));
