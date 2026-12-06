@@ -9280,3 +9280,10 @@ td.tsx-pct.tsx-bad { background: #FEE2E2 !important; }
     .tsx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tsx-kpi-val { font-size: 18px; }
 }
+
+/* Xodim maosh davri (6-dekabr): Maoshlar → Davr ustuni */
+.payroll-cycle { margin-top: 6px; }
+.payroll-cycle summary { cursor: pointer; font-size: 12px; color: var(--primary, #2457d6); }
+.payroll-cycle form { display: grid; gap: 6px; margin-top: 6px; min-width: 190px; }
+.payroll-cycle label { display: grid; gap: 2px; font-size: 12px; }
+td[data-label="Davr"] small { display: block; color: var(--text-muted, #6b7280); }
