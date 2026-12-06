@@ -72,6 +72,7 @@ function stableJson(value) {
 function language(value) { if (!['english', 'russian'].includes(value)) throw error(400, 'Til noto‘g‘ri'); return value; }
 async function initSchema(db) {
     await db.query(SCHEMA);
+    await db.query(CYCLES_SCHEMA);
     for (const lang of ['english', 'russian']) await db.query(`INSERT INTO salary_kpi_settings(language,data)
         VALUES($1,$2) ON CONFLICT(language) DO NOTHING`, [lang, JSON.stringify(engine.defaults())]);
     await migrateAssistantRate40(db).catch(err => console.error('[maosh] yordamchi tarifi 40 000 ga o\'tkazilmadi:', err.message));
@@ -341,8 +342,42 @@ async function reviewAdjustment(pool, actor, sourceId, input) {
         return { ok: true };
     });
 }
+// ── Xodimning maosh davri (6-dekabr, direktor qarori) ─────────────────────────
+// cycle_day = 26 → "dekabr" maoshi 26-noyabr … 25-dekabr (oyning shu kunidan keyingi oyning (kun−1) sanasigacha).
+// settled_through = shu sanagacha (shu kun ham) maosh CRM'dan tashqarida to'langan — o'sha kunlar hech qachon qayta sanalmaydi
+// va Moliyaga xarajat yozilmaydi. Faqat ustoz/yordamchi darslariga ta'sir qiladi; jarimalar oy bo'yicha qoladi.
+const CYCLES_SCHEMA = `CREATE TABLE IF NOT EXISTS payroll_pay_cycles (
+    employee_id TEXT PRIMARY KEY, cycle_day INTEGER NOT NULL DEFAULT 1 CHECK (cycle_day BETWEEN 1 AND 28),
+    settled_through DATE, note TEXT DEFAULT '', updated_by TEXT DEFAULT '', updated_at TIMESTAMPTZ DEFAULT NOW())`;
+function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+function shiftDay(month, d, day) { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + d, day)).toISOString().slice(0, 10); }
+async function payCycles(db) {
+    if (!(await db.query("SELECT to_regclass('public.payroll_pay_cycles')::text AS t")).rows[0]?.t) return new Map();
+    return new Map((await db.query(`SELECT employee_id, cycle_day, TO_CHAR(settled_through,'YYYY-MM-DD') AS settled_through, note
+        FROM payroll_pay_cycles`)).rows.map(r => [r.employee_id, { cycleDay: Number(r.cycle_day) || 1, settledThrough: r.settled_through || null, note: r.note || '' }]));
+}
+// Davr p uchun xodimning maosh oynasi. p to'liq kalendar oy bo'lsa va sikl kuni > 1 — oldingi oyning shu kunidan boshlanadi.
+function payWindow(p, c) {
+    const fullMonth = p.start.slice(8) === '01' && p.end === monthPeriod(p.start.slice(0, 7)).end;
+    let start = p.start, end = p.end, from = p.start;
+    if (c.cycleDay > 1 && fullMonth) {
+        const month = p.start.slice(0, 7);
+        start = shiftDay(month, -1, c.cycleDay); end = shiftDay(month, 0, c.cycleDay - 1); from = shiftDay(month, -1, 1);
+    }
+    if (c.settledThrough && c.settledThrough >= start) start = addDays(c.settledThrough, 1);
+    return { start, end, from, cycleDay: c.cycleDay, settledThrough: c.settledThrough };
+}
 async function calculate(db, p, lang, withCorrections = true) {
-    const source = await sources(db, p), config = await settings(db, lang);
+    const cycles = await payCycles(db);
+    const windows = new Map([...cycles].map(([id, c]) => [id, payWindow(p, c)]));
+    const loadFrom = [...windows.values()].reduce((a, w) => w.from < a ? w.from : a, p.start);
+    const source = await sources(db, loadFrom < p.start ? engine.period(loadFrom, p.end) : p), config = await settings(db, lang);
+    for (const e of source.hrEmployees) {
+        const w = windows.get(e.id);
+        if (!w) continue;
+        e.payWindow = { start: w.start, end: w.end, cycleDay: w.cycleDay, settledThrough: w.settledThrough };
+        if (w.from < p.start) e.payPeriod = { start: w.from, end: p.end };
+    }
     const c = (await db.query(`SELECT * FROM salary_plan_confirmations WHERE language=$1 AND period_start=$2 AND period_end=$3`, [lang, p.start, p.end])).rows[0];
     const confirmation = c ? { amount: Number(c.amount), actorName: c.actor_name, confirmedAt: c.confirmed_at } : null;
     const saved = (await db.query(`SELECT * FROM salary_transactions WHERE language=$1 AND period_start=$2 AND period_end=$3`, [lang, p.start, p.end])).rows;
@@ -653,5 +688,33 @@ async function mySalary(pool, actor, now = new Date()) {
     } finally { db.release(); }
 }
 
-module.exports = { mySalary, ownView, takeHome, withTakeHome, monthSalary, salaryParts, monthPeriod, currentMonthPeriod, SCHEMA, initSchema, audit, access, language, transaction, sources, settings, calculate, preview, periodRows, periodRowsIn,
+async function listCycles(pool, actor) {
+    return transaction(pool, async db => {
+        await access(db, actor);
+        return { cycles: Object.fromEntries(await payCycles(db)) };
+    });
+}
+async function saveCycle(pool, actor, employeeId, input = {}) {
+    return transaction(pool, async db => {
+        const user = await access(db, actor);
+        if (!user.director) throw error(403, 'Maosh davrini faqat admin oʻzgartiradi');
+        const emp = (await db.query('SELECT id,name FROM hr_employees WHERE id=$1', [String(employeeId || '')])).rows[0];
+        if (!emp) throw error(404, 'Xodim topilmadi');
+        const cycleDay = Number(input.cycleDay ?? 1);
+        if (!Number.isInteger(cycleDay) || cycleDay < 1 || cycleDay > 28) throw error(400, 'Hisob boshlanadigan kun 1 dan 28 gacha boʻlishi kerak');
+        const settled = input.settledThrough ? engine.date(String(input.settledThrough)) : null;
+        if (input.settledThrough && !settled) throw error(400, 'Sana notoʻgʻri');
+        const note = String(input.note || '').slice(0, 500);
+        const before = (await payCycles(db)).get(emp.id) || null;
+        if (cycleDay === 1 && !settled) await db.query('DELETE FROM payroll_pay_cycles WHERE employee_id=$1', [emp.id]);
+        else await db.query(`INSERT INTO payroll_pay_cycles(employee_id,cycle_day,settled_through,note,updated_by,updated_at) VALUES($1,$2,$3,$4,$5,NOW())
+            ON CONFLICT(employee_id) DO UPDATE SET cycle_day=EXCLUDED.cycle_day, settled_through=EXCLUDED.settled_through, note=EXCLUDED.note,
+            updated_by=EXCLUDED.updated_by, updated_at=NOW()`, [emp.id, cycleDay, settled, note, user.name || user.email || '']);
+        const after = { cycleDay, settledThrough: settled, note };
+        await audit(db, user, 'pay-cycle', emp.id, before, after);
+        return { employeeId: emp.id, name: emp.name, ...after };
+    });
+}
+
+module.exports = { listCycles, saveCycle, payWindow, mySalary, ownView, takeHome, withTakeHome, monthSalary, salaryParts, monthPeriod, currentMonthPeriod, SCHEMA, initSchema, audit, access, language, transaction, sources, settings, calculate, preview, periodRows, periodRowsIn,
     createBasis, correctionProposals, reviewAdjustment, reviewManualAdjustment, saveSettings, confirmPlan, accrue, markPaid };
