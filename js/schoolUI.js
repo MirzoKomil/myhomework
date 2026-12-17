@@ -10,6 +10,7 @@
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const role = () => (typeof getCurrentUser === 'function' ? getCurrentUser()?.role : '') || '';
+    const isAdm = () => ['admin', 'boshliq'].includes(role());
     const isFull = () => ['admin', 'boshliq'].includes(role());
     const isManager = () => ['admin', 'boshliq', 'rop'].includes(role());
     const toast = (m, ms = 2600) => (typeof showMiniToast === 'function' ? showMiniToast(m, ms) : alert(m));
@@ -1171,7 +1172,8 @@
     function statusForm(box, body, c) {
         const st = c.status;
         const acts = [
-            ['freeze', 'Muzlatish', 'vaqtincha · kursda 1 marta, 30 kungacha', st !== 'active' || c.statuses.some(s => s.status === 'frozen')],
+            // 17-dek (direktor): admin kurs davomida qayta, o'tgan sanadan va 30 kundan uzoq muzlata oladi (server `force`).
+            ['freeze', 'Muzlatish', isAdm() ? 'vaqtincha · admin: qayta, o\'tgan sanadan ham' : 'vaqtincha · kursda 1 marta, 30 kungacha', st !== 'active' || (!isAdm() && c.statuses.some(s => s.status === 'frozen'))],
             ['teacher', 'Ustozni almashtirish', 'yangi ustoz va sana · tarix saqlanadi', st === 'left'],
             // 13-noy (direktor): muzlatilgan o'quvchi uchun "Eritish".
             ['restore', st === 'frozen' ? 'Eritish' : 'Qayta tiklash', st === 'frozen' ? 'muzlatishni erta tugatib, darsga qaytarish' : 'chiqib ketgan o\'quvchini qaytarish', st === 'active'],
@@ -1204,7 +1206,7 @@
 
     function freezeForm(box, ab, c) {
         const from = addDays(today(), 1);
-        ab.innerHTML = `<div class="sc-sec"><h3>Muddat</h3><div class="sc-g2">${field('Qaysi sanadan', `<input type="date" name="from" value="${from}" min="${today()}">`)}${field('Qaysi sanagacha', `<input type="date" name="to" value="${addDays(from, 13)}">`)}</div><p class="sc-mt" data-days></p></div>
+        ab.innerHTML = `<div class="sc-sec"><h3>Muddat</h3><div class="sc-g2">${field('Qaysi sanadan', `<input type="date" name="from" value="${from}"${isAdm() ? '' : ` min="${today()}"`}>`)}${field('Qaysi sanagacha', `<input type="date" name="to" value="${addDays(from, 13)}">`)}</div><p class="sc-mt" data-days></p></div>
           ${reasonBlock([['Kasallik', 'Kasallik'], ['Safar', 'Safar'], ['Imtihonlar', 'Imtihonlar'], ['Boshqa', 'Boshqa']], 'Safar')}
           <div class="sc-sec"><h3>Saqlansa nima bo'ladi</h3>${impact([
             ['▦', `${esc(teacherName(c.teacherId, true))} jadvali: ${esc(c.schedule?.days || '')} ${esc(c.schedule?.time || '')} — shu davrda faqat sinov darslariga ochiladi, vaqt o'quvchi uchun saqlanadi`],
@@ -1212,9 +1214,9 @@
             ['₪', 'Keyingi to\'lov sanasi va kurs oxiri muzlatish kunlariga suriladi'],
             ['▣', 'Ilova: o\'tgan darslar ochiq · Telegram guruh qoladi'],
             ['↻', 'Tugash sanasidan keyingi kuni avtomatik faollashadi — oldin qaytarish ham mumkin']])}</div>`;
-        const upd = () => { const a = val(ab, 'from'), b = val(ab, 'to'); const n = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1 : 0; ab.querySelector('[data-days]').textContent = n > 0 ? `${n} kun${n > 30 ? ' — 30 kundan oshmaydi' : ''} · qaytadi: ${fmtDate(addDays(b, 1))}` : ''; };
+        const upd = () => { const a = val(ab, 'from'), b = val(ab, 'to'); const n = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1 : 0; ab.querySelector('[data-days]').textContent = n > 0 ? `${n} kun${n > (isAdm() ? 62 : 30) ? ` — ${isAdm() ? 62 : 30} kundan oshmaydi` : ''} · qaytadi: ${fmtDate(addDays(b, 1))}` : ''; };
         ab.querySelectorAll('input[type=date]').forEach(i => i.oninput = upd); upd();
-        footer(box, 'Muzlatish', false, async () => { await post(`/students/${encodeURIComponent(c.id)}/freeze`, { from: val(ab, 'from'), to: val(ab, 'to'), reasonCode: radio(ab, 'rcode'), reason: fullReason(ab) }); toast('Muzlatildi'); saved(c); });
+        footer(box, 'Muzlatish', false, async () => { await post(`/students/${encodeURIComponent(c.id)}/freeze`, { from: val(ab, 'from'), to: val(ab, 'to'), reasonCode: radio(ab, 'rcode'), reason: fullReason(ab), force: isAdm() }); toast('Muzlatildi'); saved(c); });
     }
     function stopForm(box, ab, c) {
         ab.innerHTML = `<div class="sc-sec"><h3>Oxirgi dars</h3><div class="sc-g2">${field('Oxirgi dars sanasi', `<input type="date" name="last" value="${today()}">`)}
