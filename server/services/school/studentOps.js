@@ -325,9 +325,14 @@ async function freeze(db, actor, studentId, body, now = new Date()) {
     const from = T.assertDate(body.from, 'Boshlanish'), to = T.assertDate(body.to, 'Tugash');
     const days = T.daysBetween(from, to) + 1;
     if (days < 1) throw fail(400, 'Oraliq noto\'g\'ri');
-    if (days > FREEZE_MAX_DAYS) throw fail(400, `Muzlatish ${FREEZE_MAX_DAYS} kundan oshmaydi`);
+    // 17-dek (direktor): admin `force` bilan 62 kungacha va o'tgan sanadan (o'tgan oy boshigacha) muzlata oladi.
+    const adminForce = body.force === true && ADMIN_ROLES.has(actor.role);
+    const maxDays = adminForce ? 62 : FREEZE_MAX_DAYS;
+    if (days > maxDays) throw fail(400, `Muzlatish ${maxDays} kundan oshmaydi`);
     const today = T.nowLocal(now).date;
-    if (from < today) throw fail(400, 'O\'tgan sanadan muzlatib bo\'lmaydi');
+    const [ty, tm] = today.split('-').map(Number);
+    const minFrom = adminForce ? (tm === 1 ? `${ty - 1}-12-01` : `${ty}-${String(tm - 1).padStart(2, '0')}-01`) : today;
+    if (from < minFrom) throw fail(400, adminForce ? 'O\'tgan oy boshidan oldin muzlatib bo\'lmaydi' : 'O\'tgan sanadan muzlatib bo\'lmaydi');
     const row = await lockStudent(db, studentId);
     const rows = await statusRows(db, studentId);
     if (currentStatus(rows, from) !== 'active') throw fail(409, 'O\'quvchi bu sanada faol emas');
