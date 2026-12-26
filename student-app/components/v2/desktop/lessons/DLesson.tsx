@@ -41,6 +41,7 @@ import { R } from '@/constants/v2/routes';
 import { fonts } from '@/constants/v2/tokens';
 import { fetchDemoSchedule, fetchDemoStudentPayments, fetchDemoStudentProfile } from '@/services/contentApi';
 import { useLessonProgress } from '@/services/lessonProgressStore';
+import { isVideoless } from '@/services/videolessLessons';
 
 import { DesktopPage } from '../Shell';
 import { useShellInfo } from '../shellData';
@@ -264,7 +265,7 @@ export function DLesson({ id }: { id: string }) {
                 iconBg={state(2) === 'done' ? '#E3F7EE' : state(2) === 'current' ? '#2F5BFF' : '#FDECEC'}
                 icon={state(2) === 'done' ? <ICheck color="#087A4A" /> : <IPlay size={19} color={state(2) === 'current' ? '#FFFFFF' : '#B42318'} />}
                 title="Videodars"
-                sub={steps[2].done ? 'Koʻrilgan · qayta koʻrish' : 'Video va konspekt'}
+                sub={isVideoless(id) ? 'Video tez orada · konspekt ochiq' : steps[2].done ? 'Koʻrilgan · qayta koʻrish' : 'Video va konspekt'}
                 action={steps[2].done ? 'Qayta koʻrish' : 'Koʻrish'}
                 onPress={() => go(R.video(id))}
               />

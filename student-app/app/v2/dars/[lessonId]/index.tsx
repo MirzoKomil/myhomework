@@ -54,6 +54,7 @@ import { R } from '@/constants/v2/routes';
 import { fonts } from '@/constants/v2/tokens';
 import { fetchDemoSchedule, fetchDemoStudentPayments } from '@/services/contentApi';
 import { useLessonProgress } from '@/services/lessonProgressStore';
+import { isVideoless } from '@/services/videolessLessons';
 import { DLesson } from '@/components/v2/desktop/lessons/DLesson';
 import { useIsDesktop } from '@/components/v2/desktop/useDesktop';
 
@@ -196,7 +197,7 @@ function LessonScreenMobile() {
               icon={stepState(2) === 'done' ? <Check size={20} color="#087A4A" strokeWidth={3} /> : <PlayIcon size={19} color={stepState(2) === 'current' ? '#FFFFFF' : '#B42318'} />}
               iconBg={stepState(2) === 'done' ? '#E3F7EE' : stepState(2) === 'current' ? '#2F5BFF' : '#FDECEC'}
               title="Videodars"
-              sub={steps[2].done ? 'Koʻrilgan · qayta koʻrish' : 'Video va konspekt'}
+              sub={isVideoless(id) ? 'Video tez orada · konspekt ochiq' : steps[2].done ? 'Koʻrilgan · qayta koʻrish' : 'Video va konspekt'}
               onPress={() => router.push(R.video(id) as Href)}
             />
           ) : (

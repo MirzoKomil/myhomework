@@ -1,9 +1,7 @@
-import { getResolvedLessonContent, lessonLockState, VocabWord } from '@/data/lessonContent';
+import { computeLessonLocks, VocabWord } from '@/data/lessonContent';
 
 import { fetchMobileContent } from './contentApi';
-import { getCategoryProgress, loadLessonProgress, ProgressCategory } from './lessonProgressStore';
-
-const TOTAL_LESSONS = 72;
+import { loadLessonProgress } from './lessonProgressStore';
 
 // O'quvchi hozirgacha ochib ulgurgan darslarning (1-darsdan joriy darsigacha)
 // birlashtirilgan lug'ati — so'z o'yinlari (word-chain, word-search,
@@ -24,37 +22,18 @@ export async function getAccumulatedVocabulary(): Promise<VocabWord[]> {
   const course = mc.courses[0];
   const adminLessons = course ? mc.lessons.filter((l) => l.courseId === course.id) : [];
 
-  let prevPercent = 100;
   const seen = new Set<string>();
   const words: VocabWord[] = [];
-
-  for (let i = 0; i < TOTAL_LESSONS; i++) {
-    const l = adminLessons[i];
-    const id = l?.id ?? String(i + 1);
-    const isVideoDay = i % 2 === 0;
-
-    // Yo'ldagi qulf bilan aynan bir xil qoida (lessonLockState).
-    const locked = lessonLockState(i, l, prevPercent).locked;
-
-    const content = await getResolvedLessonContent(id, i);
-    if (!locked) {
-      for (const w of content.vocabulary) {
-        const key = w.english.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          words.push(w);
-        }
+  const lang = course?.lang === 'russian' ? 'russian' : 'english';
+  for (const x of computeLessonLocks(adminLessons, mc.lessonContents, lang)) {
+    if (x.locked) continue;
+    for (const w of x.content.vocabulary) {
+      const key = w.english.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        words.push(w);
       }
     }
-
-    const videoCategory: ProgressCategory = isVideoDay ? 'video' : 'speaking';
-    const percent = Math.round(
-      (getCategoryProgress(id, videoCategory) +
-        getCategoryProgress(id, 'vocabulary') +
-        getCategoryProgress(id, 'homework', content.homeworkParts.length)) /
-        3
-    );
-    prevPercent = percent;
   }
 
   return words;

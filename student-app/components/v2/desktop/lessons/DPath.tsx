@@ -17,6 +17,7 @@ import { useHomeworkScores } from '@/components/v2/homework/scoreStore';
 import { BONUS_LESSONS } from '@/components/v2/homework/bonusData';
 import { buildSession, loadReviews } from '@/components/v2/home/reviewStore';
 import {
+  courseMonths,
   EXAM_INTERVAL,
   getAudioTracks,
   homeworkSummary,
@@ -70,6 +71,8 @@ export function DPath() {
   const [lockedIdx, setLockedIdx] = useState<number | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const scrolled = useRef(false);
+  const monthY = useRef<Record<number, number>>({});
+  const [viewMonth, setViewMonth] = useState<number | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,12 +102,13 @@ export function DPath() {
   const doneCount = lessons.filter((l) => l.completed).length;
   const total = lessons.length || 72;
   const monthNo = active ? Math.floor(active.index / MONTH_SIZE) + 1 : 1;
-  const monthStart = (monthNo - 1) * MONTH_SIZE;
-  const monthLessons = lessons.slice(monthStart, monthStart + MONTH_SIZE);
-  const monthDone = monthLessons.filter((l) => l.completed).length;
+  // 26-dek: butun kurs (72 dars) bitta yo'lda; yuqoridagi karta — ekranda ko'rinib turgan oy.
+  const months = courseMonths(lessons);
+  const shown = months.find((m) => m.no === (viewMonth ?? monthNo)) ?? { no: monthNo, start: (monthNo - 1) * MONTH_SIZE, list: [] };
+  const shownDone = shown.list.filter((l) => l.completed).length;
   const examAfter = active ? Math.ceil(active.number / EXAM_INTERVAL) * EXAM_INTERVAL : EXAM_INTERVAL;
-  const dates = schedule.startsAt && data ? scheduleDates(schedule.startsAt, schedule.pattern, data.activeIndex, monthStart + MONTH_SIZE) : {};
-  const scrollTarget = active ? Math.max(monthStart, active.index - 2) : -1;
+  const dates = schedule.startsAt && data ? scheduleDates(schedule.startsAt, schedule.pattern, data.activeIndex, lessons.length) : {};
+  const scrollTarget = active ? Math.max(0, active.index - 2) : -1;
   const lockedLesson = lockedIdx !== null ? lessons[lockedIdx] : undefined;
   const firstLocked = data ? lessons.find((l) => l.index > data.activeIndex && l.locked) : undefined;
 
@@ -123,7 +127,7 @@ export function DPath() {
   // Yo'l qatorlari: darslar + har 12-darsdan keyin oraliq imtihon.
   type Row = { kind: 'lesson'; l: LessonInfo } | { kind: 'exam'; e: Resolved; after: number };
   const rows: Row[] = [];
-  monthLessons.forEach((l) => {
+  lessons.forEach((l) => {
     rows.push({ kind: 'lesson', l });
     const e = l.number % EXAM_INTERVAL === 0 ? examFor(l.number) : undefined;
     if (e) rows.push({ kind: 'exam', e, after: l.number });
@@ -159,29 +163,52 @@ export function DPath() {
       <View style={s.body}>
         <View style={s.main}>
           {data && (
-            <View accessibilityLabel={`${monthNo}-oy`} style={s.month}>
+            <View accessibilityLabel={`${shown.no}-oy`} style={s.month}>
               <View style={s.monthIcon}>
                 <Image source={designImages.d9b3ac63886f3fdd8214701a31f0956a} style={{ width: 58, height: 56 }} resizeMode="contain" />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
                   <T size={19} color="#FFFFFF" lines={1} style={{ flexShrink: 1 }}>
-                    {monthNo}-oy{MONTH_TITLES[monthNo] ? ` · ${MONTH_TITLES[monthNo]}` : ''} ({monthStart + 1}–{monthStart + monthLessons.length})
+                    {shown.no}-oy{MONTH_TITLES[shown.no] ? ` · ${MONTH_TITLES[shown.no]}` : ''} ({shown.start + 1}–{shown.start + shown.list.length})
                   </T>
                   <T size={14} color="#7FE0AE">
-                    {monthDone} / {monthLessons.length} dars
+                    {shownDone} / {shown.list.length} dars
                   </T>
                 </View>
                 <View style={s.monthTrack}>
-                  <View style={[s.monthFill, { width: `${Math.round((monthDone / Math.max(1, monthLessons.length)) * 100)}%` }]} />
+                  <View style={[s.monthFill, { width: `${Math.round((shownDone / Math.max(1, shown.list.length)) * 100)}%` }]} />
                 </View>
                 <T f="bodyBold" size={13} color="#B8C1D6">
-                  {monthDone} / {monthLessons.length} dars · imtihon {examAfter}-darsdan keyin
+                  {shownDone} / {shown.list.length} dars · imtihon {shown.no === monthNo ? `${examAfter}-darsdan keyin` : `${shown.start + EXAM_INTERVAL}- va ${shown.start + MONTH_SIZE}-darsdan keyin`}
                 </T>
+              </View>
+              <View accessibilityLabel="Oylar" style={{ flexDirection: 'row', gap: 6 }}>
+                {months.map((m) => (
+                  <Pressable
+                    key={m.no}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${m.no}-oy darslariga oʻtish`}
+                    accessibilityState={{ selected: m.no === shown.no }}
+                    onPress={() => {
+                      setViewMonth(m.no);
+                      scrollRef.current?.scrollTo({ y: monthY.current[m.no] ?? 0, animated: true });
+                    }}
+                    style={{ height: 36, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center', backgroundColor: m.no === shown.no ? '#FFFFFF' : '#263048' }}
+                  >
+                    <T size={13} color={m.no === shown.no ? '#0B1220' : '#FFFFFF'}>{m.no}-oy</T>
+                  </Pressable>
+                ))}
               </View>
             </View>
           )}
-          <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 4 }} showsVerticalScrollIndicator={false}>
+          <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: 4 }} showsVerticalScrollIndicator={false}
+            scrollEventThrottle={100}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y;
+              const no = months.reduce((cur, m) => ((monthY.current[m.no] ?? Infinity) <= y + 80 ? m.no : cur), 1);
+              if (no !== viewMonth) setViewMonth(no);
+            }}>
             {error && !data ? (
               <T f="body" size={14} color="#4A5468">
                 Darslarni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.
@@ -200,6 +227,7 @@ export function DPath() {
                     <View
                       key={key}
                       onLayout={(e) => {
+                        if (r.kind === 'lesson' && r.l.index % MONTH_SIZE === 0) monthY.current[r.l.index / MONTH_SIZE + 1] = e.nativeEvent.layout.y;
                         if (r.kind === 'lesson' && r.l.index === scrollTarget && !scrolled.current) {
                           scrolled.current = true;
                           const y = e.nativeEvent.layout.y;
