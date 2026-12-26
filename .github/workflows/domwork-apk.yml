@@ -1,0 +1,88 @@
+name: Domwork APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android-domwork/**', '.github/workflows/domwork-apk.yml']
+  pull_request:
+    paths: ['android-domwork/**', '.github/workflows/domwork-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > android-domwork/local.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # Doimiy imzo kaliti (DWT_KEYSTORE_B64 secret) bo'lsa — release imzosi, keyingi versiyalar ustidan o'rnatiladi.
+      # Bo'lmasa — test imzosi (o'rnatsa bo'ladi; doimiy kalitga o'tilganda bir marta o'chirib qayta o'rnatiladi).
+      # Test imzosi har safar bir xil bo'lsin (yangi versiya eskisi ustidan o'rnatilsin).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: dwteam-debug-keystore-v1
+
+      - name: Imzo kalitini tiklash
+        env:
+          KS_B64: ${{ secrets.DWT_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::DWT_KEYSTORE_B64 secret yo'q — APK test imzosi bilan yig'iladi."
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/dwt.jks"
+          echo "DWT_SIGNED=1" >> "$GITHUB_ENV"
+
+      - name: APK yig'ish
+        env:
+          DWT_KS_PATH: ${{ runner.temp }}/dwt.jks
+          DWT_KEYSTORE_PASSWORD: ${{ secrets.DWT_KEYSTORE_PASSWORD }}
+          DWT_KEY_PASSWORD: ${{ secrets.DWT_KEYSTORE_PASSWORD }}
+          DWT_KEY_ALIAS: domworkteacher
+          DWT_VERSION_CODE: ${{ github.run_number }}
+          DWT_VERSION_NAME: 2.0.${{ github.run_number }}
+        run: |
+          if [ "$DWT_SIGNED" = "1" ]; then export DWT_KEYSTORE="$DWT_KS_PATH"; fi
+          gradle -p android-domwork assembleRelease --no-daemon
+          cp android-domwork/app/build/outputs/apk/release/app-release*.apk Domwork.apk
+          ls -la Domwork.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Domwork-2.0.${{ github.run_number }}
+          path: Domwork.apk
+
+      - name: Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="domwork-v2.0.${{ github.run_number }}"
+          NOTE="Domwork — o'quvchilar ilovasi (myhomework.uz/student/v2). Telefonga Domwork.apk ni yuklab o'rnating va o'z login-parolingiz bilan kiring. Eski Domwork ilovasini o'chirib tashlang. Yangiliklar ilovaga o'zi keladi."
+          if [ "$DWT_SIGNED" = "1" ]; then
+            gh release create "$TAG" Domwork.apk --title "Domwork 2.0.${{ github.run_number }}" --notes "$NOTE" --latest
+          else
+            gh release create "$TAG" Domwork.apk --title "Domwork 2.0.${{ github.run_number }} (test imzo)" --notes "$NOTE" --prerelease
+          fi
+          # Doimiy havola (har doim eng oxirgi Domwork): .../releases/download/domwork-latest/Domwork.apk
+          if gh release view domwork-latest >/dev/null 2>&1; then
+            gh release upload domwork-latest Domwork.apk --clobber
+            gh release edit domwork-latest --title "Domwork — eng oxirgi versiya (2.0.${{ github.run_number }})" --prerelease
+          else
+            gh release create domwork-latest Domwork.apk --title "Domwork — eng oxirgi versiya (2.0.${{ github.run_number }})" --notes "Doimiy havola: har yangi Domwork yig'ilganda shu yerdagi Domwork.apk yangilanadi." --prerelease
+          fi
