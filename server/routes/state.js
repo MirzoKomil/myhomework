@@ -74,7 +74,7 @@ router.post('/demo-profile/avatar', studentAuthOptional, async (req, res) => {
 router.get('/demo-grades', studentAuthOptional, async (req, res) => {
     try {
         const data = await getDemoStudentGrades(req.studentId);
-        res.json(data);
+        res.json(require('../services/oldAppCompat').gradesForClient(data, req.get('user-agent')));
     } catch (err) {
         console.error('GET /api/state/demo-grades', err);
         res.status(500).json({ error: 'Xatolik' });
