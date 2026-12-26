@@ -4,6 +4,7 @@ import { BOOK_STORIES } from '@/data/bookStories';
 import { AdminLessonContent, fetchMobileContent } from '@/services/contentApi';
 import { supportedHomeworkParts } from '@/services/lessonContentPolicy';
 import { getListenedBookIds } from '@/services/bookProgressStore';
+import { isVideoless } from '@/services/videolessLessons';
 import { getCategoryProgress, getLessonProgress, loadLessonProgress, ProgressCategory } from '@/services/lessonProgressStore';
 
 export type LessonDayType = 'grammar' | 'speaking' | 'bonus';
@@ -372,6 +373,47 @@ export function lessonLockState(
   return { locked: true, requiredPercent: lesson?.attendanceTaken ? requiredPercent : autoPercent, reason: 'percent' };
 }
 
+/**
+ * Dars foizi: video/slayd + so'zlar + uyga vazifa o'rtachasi. Videosi hali
+ * joylanmagan videodarsda video qadami hisobga olinmaydi (videolessLessons.ts).
+ */
+export function lessonPercent(id: string, isVideo: boolean, homeworkCount: number): number {
+  const vocab = getCategoryProgress(id, 'vocabulary');
+  const homework = getCategoryProgress(id, 'homework', homeworkCount);
+  const main = getCategoryProgress(id, isVideo ? 'video' : 'speaking');
+  if (isVideo && main === 0 && isVideoless(id)) return Math.round((vocab + homework) / 2);
+  return Math.round((main + vocab + homework) / 3);
+}
+
+export type LessonLock = { id: string; index: number; percent: number; content: LessonContent; locked: boolean; requiredPercent: number; reason?: 'percent' };
+
+/**
+ * Butun kurs (72 dars) bo'yicha qulf holati — hamma ekranlar uchun yagona hisob.
+ * 26-dek (Abdulloh): o'quvchi yetib borgan darsgacha bo'lgan HAMMA darslar doim ochiq —
+ * 30- yoki 50-darsda ham 1-darsning videosi va slaydlari qayta ochiladi. "Yetib borgan" —
+ * kamida yarmi (LESSON_UNLOCK_PERCENT) bajarilgan eng oxirgi dars.
+ */
+export function computeLessonLocks(
+  adminLessons: ({ id: string; attendanceTaken?: boolean; lock?: { enabled?: boolean; requiredPercent?: number } } | undefined)[],
+  lessonContents: Record<string, AdminLessonContent>,
+  lang: 'english' | 'russian',
+  alwaysOpenCount = 1,
+): LessonLock[] {
+  let prevPercent = 100;
+  let reached = -1;
+  const out: LessonLock[] = [];
+  for (let i = 0; i < COURSE_TOTAL_LESSONS; i++) {
+    const l = adminLessons[i];
+    const id = l?.id ?? String(i + 1);
+    const content = mergeLessonContent(getLessonContent(id, i, lang), lessonContents[id]);
+    const percent = lessonPercent(id, i % 2 === 0, content.homeworkParts.length);
+    out.push({ id, index: i, percent, content, ...lessonLockState(i, l, prevPercent, alwaysOpenCount) });
+    if (percent >= LESSON_UNLOCK_PERCENT) reached = i;
+    prevPercent = percent;
+  }
+  return out.map((x) => (x.locked && x.index <= reached ? { ...x, locked: false, reason: undefined } : x));
+}
+
 // 38-vazifa: Bosh sahifadagi "Umumiy progress" kartochkasi ilgari doim
 // qattiq yozilgan namuna qiymatni (31%, 22/72 dars) ko'rsatardi. Endi
 // "Darslar yo'li" ekranidagi bilan AYNAN bir xil qulflash mantig'i bo'yicha
@@ -392,29 +434,15 @@ export async function getCourseOverallProgress(): Promise<{
   const adminLessons = mc.lessons.filter((l) => l.courseId === course.id);
   const resolvedCourseLang: 'english' | 'russian' = course.lang === 'russian' ? 'russian' : 'english';
 
-  let prevPercent = 100;
   let unlockedCount = 0;
   // 59-vazifa: "Natijalarim" ekranidagi "Bajarilgan uyga vazifalar" endi
   // haqiqiy — shu darsning "homework" kategoriyasi 100% bo'lgan (va
   // kamida bitta uyga vazifa qismi bo'lgan) darslar soni.
   let homeworkCompleted = 0;
-  for (let i = 0; i < COURSE_TOTAL_LESSONS; i++) {
-    const l = adminLessons[i];
-    const id = l?.id ?? String(i + 1);
-    const isVideoDay = i % 2 === 0;
-
-    const locked = lessonLockState(i, l, prevPercent).locked;
-    if (!locked) unlockedCount++;
-
-    const videoCategory: ProgressCategory = isVideoDay ? 'video' : 'speaking';
-    const content = mergeLessonContent(getLessonContent(id, i, resolvedCourseLang), mc.lessonContents[id]);
-    const homeworkPercent = getCategoryProgress(id, 'homework', content.homeworkParts.length);
-    if (content.homeworkParts.length > 0 && homeworkPercent >= 100) homeworkCompleted++;
-    const percent = Math.round(
-      (getCategoryProgress(id, videoCategory) + getCategoryProgress(id, 'vocabulary') + homeworkPercent) / 3
-    );
-    prevPercent = percent;
-  }
+  computeLessonLocks(adminLessons, mc.lessonContents, resolvedCourseLang).forEach((x) => {
+    if (!x.locked) unlockedCount++;
+    if (x.content.homeworkParts.length > 0 && getCategoryProgress(x.id, 'homework', x.content.homeworkParts.length) >= 100) homeworkCompleted++;
+  });
 
   return {
     done: unlockedCount,
@@ -525,23 +553,9 @@ export async function getLessonLockMap(): Promise<Record<string, boolean>> {
   const adminLessons = mc.lessons.filter((l) => l.courseId === course.id);
   const resolvedCourseLang: 'english' | 'russian' = course.lang === 'russian' ? 'russian' : 'english';
 
-  let prevPercent = 100;
-  for (let i = 0; i < COURSE_TOTAL_LESSONS; i++) {
-    const l = adminLessons[i];
-    const id = l?.id ?? String(i + 1);
-    const isVideoDay = i % 2 === 0;
-
-    const locked = lessonLockState(i, l, prevPercent).locked;
-    map[id] = locked;
-
-    const videoCategory: ProgressCategory = isVideoDay ? 'video' : 'speaking';
-    const content = mergeLessonContent(getLessonContent(id, i, resolvedCourseLang), mc.lessonContents[id]);
-    const percent = Math.round(
-      (getCategoryProgress(id, videoCategory) + getCategoryProgress(id, 'vocabulary') +
-        getCategoryProgress(id, 'homework', content.homeworkParts.length)) / 3
-    );
-    prevPercent = percent;
-  }
+  computeLessonLocks(adminLessons, mc.lessonContents, resolvedCourseLang).forEach((x) => {
+    map[x.id] = x.locked;
+  });
   return map;
 }
 

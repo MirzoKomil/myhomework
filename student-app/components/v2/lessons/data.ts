@@ -2,16 +2,17 @@
  * "lessons" guruhining ma'lumot qatlami. Hamma hisob-kitob eski ilovadagi
  * bilan bir xil (roadmap/[courseId].tsx, lessonContent.getLessonLockMap):
  * 72 ta dars, juft indeks — videodars, toq — jonli dars, qulf qoidalari
- * getLessonLockMap'dan olinadi. Shu sabab v2 va eski ilova bir xil holatni ko'rsatadi.
+ * computeLessonLocks'dan olinadi. Shu sabab v2 va eski ilova bir xil holatni ko'rsatadi.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
 import { isTeacherGraded, partLetter, partQuestionCount } from '@/components/v2/homework/lib';
-import { COURSE_TOTAL_LESSONS, getLessonContent, getLessonLockMap, mergeLessonContent, type HomeworkPart, type LessonContent } from '@/data/lessonContent';
+import { computeLessonLocks, type HomeworkPart, type LessonContent } from '@/data/lessonContent';
 import { fetchMobileContent, type AdminModuleContent, type MobileContent } from '@/services/contentApi';
 import { getCategoryProgress, getLessonProgress, loadLessonProgress } from '@/services/lessonProgressStore';
 import { getStudent, ready as authReady } from '@/services/studentAuthStore';
+import { isVideoless } from '@/services/videolessLessons';
 
 export const MONTH_SIZE = 24; // 72 dars = 3 oy
 export const EXAM_INTERVAL = 12; // data/certificates.ts INTERVAL_SIZE bilan bir xil
@@ -29,6 +30,14 @@ export type LessonInfo = {
   content: LessonContent;
 };
 
+export type CourseMonth = { no: number; start: number; list: LessonInfo[] };
+/** Kurs darslari oylar bo'yicha (24 tadan). */
+export function courseMonths(lessons: LessonInfo[]): CourseMonth[] {
+  const out: CourseMonth[] = [];
+  for (let start = 0; start < lessons.length; start += MONTH_SIZE) out.push({ no: start / MONTH_SIZE + 1, start, list: lessons.slice(start, start + MONTH_SIZE) });
+  return out;
+}
+
 export type CourseData = {
   mc: MobileContent;
   lang: 'english' | 'russian';
@@ -42,41 +51,22 @@ export async function loadCourseData(): Promise<CourseData | null> {
   const course = mc.courses[0];
   if (!course) return null;
   const lang: 'english' | 'russian' = course.lang === 'russian' ? 'russian' : 'english';
-  const lockMap = await getLessonLockMap();
   const admin = mc.lessons.filter((l) => l.courseId === course.id);
-  const lessons: LessonInfo[] = [];
-  for (let i = 0; i < COURSE_TOTAL_LESSONS; i++) {
-    const l = admin[i];
-    const id = l?.id ?? String(i + 1);
-    const isVideo = i % 2 === 0;
-    const content = mergeLessonContent(getLessonContent(id, i, lang), mc.lessonContents[id]);
-    const percent = lessonPercent(id, isVideo, content);
-    const locked = !!lockMap[id];
-    lessons.push({
-      id,
-      index: i,
-      number: i + 1,
-      name: l?.name ?? `${i + 1}-dars`,
-      isVideo,
-      locked,
-      percent,
-      completed: !locked && percent >= 100,
-      attendanceTaken: !!l?.attendanceTaken,
-      content,
-    });
-  }
+  const lessons: LessonInfo[] = computeLessonLocks(admin, mc.lessonContents, lang).map((x) => ({
+    id: x.id,
+    index: x.index,
+    number: x.index + 1,
+    name: admin[x.index]?.name ?? `${x.index + 1}-dars`,
+    isVideo: x.index % 2 === 0,
+    locked: x.locked,
+    percent: x.percent,
+    completed: !x.locked && x.percent >= 100,
+    attendanceTaken: !!admin[x.index]?.attendanceTaken,
+    content: x.content,
+  }));
   // Joriy dars — eski yo'ldagi kabi ochilgan darslarning eng oxirgisi.
   const activeIndex = Math.max(0, lessons.filter((x) => !x.locked).length - 1);
   return { mc, lang, lessons, activeIndex };
-}
-
-export function lessonPercent(id: string, isVideo: boolean, content: LessonContent) {
-  return Math.round(
-    (getCategoryProgress(id, isVideo ? 'video' : 'speaking') +
-      getCategoryProgress(id, 'vocabulary') +
-      getCategoryProgress(id, 'homework', content.homeworkParts.length)) /
-      3,
-  );
 }
 
 /** "Kafe va restoranda — «Можно меню?»" → sarlavha + ruscha ibora. */
@@ -319,7 +309,7 @@ export function lessonSteps(lesson: Pick<LessonInfo, 'id' | 'isVideo' | 'content
   const p = getLessonProgress(lesson.id);
   const vocab = getCategoryProgress(lesson.id, 'vocabulary') / 100;
   const audio = audioTotal > 0 ? Math.min(1, listenedCount / audioTotal) : 1;
-  const main = (lesson.isVideo ? p.videoWatch : p.slidesWatch) ? 1 : 0;
+  const main = (lesson.isVideo ? p.videoWatch || isVideoless(lesson.id) : p.slidesWatch) ? 1 : 0;
   const hw = getCategoryProgress(lesson.id, 'homework', lesson.content.homeworkParts.length) / 100;
   const first4 = [vocab, audio, main, hw];
   const allDone = first4.every((f) => f >= 1);

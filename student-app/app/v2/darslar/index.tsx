@@ -3,7 +3,7 @@
  *
  * Ma'lumot eski "Darslar yo'li" (roadmap/[courseId].tsx) bilan bir xil:
  * qulf holati getLessonLockMap'dan, foiz — lessonProgressStore'dan.
- * Ro'yxat joriy oy (24 dars) bo'yicha ko'rsatiladi va joriy darsdan ikki
+ * Ro'yxatda butun kurs (72 dars, oylarga bo'lingan) ko'rsatiladi va joriy darsdan ikki
  * dars oldingi joyga aylantiriladi — dizayndagi ko'rinish shu.
  * Yopiq dars bosilsa — "dars yopiq" oynasi (LessonLocked); ?popup=locked
  * bilan ochilsa, joriy darsdan keyingi birinchi yopiq dars uchun ochiladi.
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHomeworkScores } from '@/components/v2/homework/scoreStore';
 import {
+  courseMonths,
   EXAM_INTERVAL,
   getAudioTracks,
   getListened,
@@ -59,6 +60,9 @@ function PathScreenMobile() {
   const [schedule, setSchedule] = useCachedState<{ startsAt: Date | null; pattern: 'mwf' | 'tts' }>('darslar.schedule', { startsAt: null, pattern: 'mwf' });
   const scrollRef = useRef<ScrollView>(null);
   const scrolled = useRef(false);
+  const monthY = useRef<Record<number, number>>({});
+  // Ekranda ko'rinib turgan oy (aylantirilganda yangilanadi) — tugmalarda belgilanadi.
+  const [viewMonth, setViewMonth] = useState<number | null>(null);
   const scores = useHomeworkScores();
   const { popup } = useLocalSearchParams<{ popup?: string }>();
   const [lockedIdx, setLockedIdx] = useState<number | null>(null);
@@ -85,13 +89,21 @@ function PathScreenMobile() {
   const active = data ? lessons[data.activeIndex] : undefined;
   const doneCount = lessons.filter((l) => l.completed).length;
   const monthNo = active ? Math.floor(active.index / MONTH_SIZE) + 1 : 1;
-  const monthStart = (monthNo - 1) * MONTH_SIZE;
-  const monthLessons = lessons.slice(monthStart, monthStart + MONTH_SIZE);
-  const monthDone = monthLessons.filter((l) => l.completed).length;
+  // 26-dek: butun kurs (72 dars, 3 oy) bitta yo'lda — o'tgan oylar darslari ham doim ko'rinadi.
+  const months = courseMonths(lessons);
   const examAfter = active ? Math.ceil(active.number / EXAM_INTERVAL) * EXAM_INTERVAL : EXAM_INTERVAL;
-  const dates = schedule.startsAt && data ? scheduleDates(schedule.startsAt, schedule.pattern, data.activeIndex, monthStart + MONTH_SIZE) : {};
-  const scrollTarget = active ? Math.max(monthStart, active.index - 2) : -1;
+  const dates = schedule.startsAt && data ? scheduleDates(schedule.startsAt, schedule.pattern, data.activeIndex, lessons.length) : {};
+  const scrollTarget = active ? Math.max(0, active.index - 2) : -1;
   const lockedLesson = lockedIdx !== null ? lessons[lockedIdx] : undefined;
+
+  const jumpTo = (no: number) => {
+    setViewMonth(no);
+    scrollRef.current?.scrollTo({ y: monthY.current[no] ?? 0, animated: true });
+  };
+  const onScroll = (y: number) => {
+    const no = months.reduce((cur, m) => ((monthY.current[m.no] ?? Infinity) <= y + 80 ? m.no : cur), 1);
+    if (no !== viewMonth) setViewMonth(no);
+  };
 
   // ?popup=locked — oynani to'g'ridan-to'g'ri ochish (skrinshot/havola uchun).
   useEffect(() => {
@@ -123,56 +135,62 @@ function PathScreenMobile() {
         </View>
 
         {data && (
-          <View style={styles.monthWrap}>
-            <View style={styles.month}>
-              <View style={styles.monthIcon}>
-                <Image source={designImages.d9b3ac63886f3fdd8214701a31f0956a} style={{ width: 42, height: 42 }} resizeMode="contain" />
-              </View>
-              <View style={styles.monthBody}>
-                <Text style={styles.monthTitle} numberOfLines={1}>
-                  {monthNo}-oy{MONTH_TITLES[monthNo] ? ` · ${MONTH_TITLES[monthNo]}` : ''} ({monthStart + 1}–{monthStart + monthLessons.length})
-                </Text>
-                <View style={styles.monthTrack}>
-                  <View style={[styles.monthFill, { width: `${Math.round((monthDone / Math.max(1, monthLessons.length)) * 100)}%` }]} />
-                </View>
-                <Text style={styles.monthSub}>
-                  {monthDone} / {monthLessons.length} dars · imtihon {examAfter}-darsdan keyin
-                </Text>
-              </View>
-            </View>
+          <View accessibilityLabel="Oylar" style={styles.jumps}>
+            {months.map((m) => {
+              const on = m.no === (viewMonth ?? monthNo);
+              return (
+                <Pressable
+                  key={m.no}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${m.no}-oy darslariga oʻtish`}
+                  onPress={() => jumpTo(m.no)}
+                  style={[styles.jump, on && styles.jumpOn]}
+                >
+                  <Text style={[styles.jumpText, on && { color: '#FFFFFF' }]}>{m.no}-oy</Text>
+                  <Text style={[styles.jumpSub, on && { color: '#B8C1D6' }]}>{m.start + 1}–{m.start + m.list.length}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         )}
-        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} scrollEventThrottle={100} onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}>
           {error && !data ? (
             <Text style={styles.sub}>Darslarni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.</Text>
           ) : !data ? (
             <Text style={styles.sub}>Yuklanmoqda…</Text>
           ) : (
             <>
-              {monthLessons.map((l, i) => (
-                <View
-                  key={l.id}
-                  onLayout={(e) => {
-                    if (l.index === scrollTarget && !scrolled.current) {
-                      scrolled.current = true;
-                      const y = e.nativeEvent.layout.y;
-                      if (y > 0) scrollRef.current?.scrollTo({ y, animated: false });
-                    }
-                  }}
-                >
-                  <PathRow
-                    lesson={l}
-                    isActive={l.index === data.activeIndex}
-                    isLast={i === monthLessons.length - 1}
-                    nextDone={!!monthLessons[i + 1] && (monthLessons[i + 1].completed || monthLessons[i + 1].index === data.activeIndex)}
-                    data={data}
-                    grade={grades.find((g) => g.lessonId === l.id)}
-                    date={dates[l.index]}
-                    score={scores[l.id]}
-                    onLocked={() => setLockedIdx(l.index)}
-                  />
-                </View>
-              ))}
+              {months.flatMap((m) => [
+                <View key={`oy-${m.no}`} onLayout={(e) => { monthY.current[m.no] = e.nativeEvent.layout.y; }} style={m.no > 1 && { paddingTop: 14 }}>
+                  <MonthCard no={m.no} start={m.start} list={m.list} examAfter={m.no === monthNo ? examAfter : null} />
+                </View>,
+                ...m.list.map((l, i) => (
+                  <View
+                    key={l.id}
+                    onLayout={(e) => {
+                      if (l.index === scrollTarget && !scrolled.current) {
+                        scrolled.current = true;
+                        const y = e.nativeEvent.layout.y;
+                        // Kontent o'lchami yangilangach suriladi (aks holda brauzer 0 ga qaytaradi).
+                        if (y > 0) setTimeout(() => scrollRef.current?.scrollTo({ y, animated: false }), 50);
+                      }
+                    }}
+                  >
+                    <PathRow
+                      lesson={l}
+                      isActive={l.index === data.activeIndex}
+                      isLast={i === m.list.length - 1}
+                      nextDone={!!m.list[i + 1] && (m.list[i + 1].completed || m.list[i + 1].index === data.activeIndex)}
+                      data={data}
+                      grade={grades.find((g) => g.lessonId === l.id)}
+                      date={dates[l.index]}
+                      score={scores[l.id]}
+                      onLocked={() => setLockedIdx(l.index)}
+                    />
+                  </View>
+                )),
+              ])}
             </>
           )}
         </ScrollView>
@@ -186,6 +204,28 @@ function PathScreenMobile() {
         date={lockedLesson ? dates[lockedLesson.index] : undefined}
         activeLiveAt={active && !active.isVideo ? dates[active.index] : undefined}
       />
+    </View>
+  );
+}
+
+/** Oy sarlavhasi — har oy darslari boshida. */
+function MonthCard({ no, start, list, examAfter }: { no: number; start: number; list: LessonInfo[]; examAfter: number | null }) {
+  const done = list.filter((l) => l.completed).length;
+  const exam = examAfter ? `${examAfter}-darsdan keyin` : `${start + EXAM_INTERVAL}- va ${start + MONTH_SIZE}-darsdan keyin`;
+  return (
+    <View style={styles.month}>
+      <View style={styles.monthIcon}>
+        <Image source={designImages.d9b3ac63886f3fdd8214701a31f0956a} style={{ width: 42, height: 42 }} resizeMode="contain" />
+      </View>
+      <View style={styles.monthBody}>
+        <Text style={styles.monthTitle} numberOfLines={1}>
+          {no}-oy{MONTH_TITLES[no] ? ` · ${MONTH_TITLES[no]}` : ''} ({start + 1}–{start + list.length})
+        </Text>
+        <View style={styles.monthTrack}>
+          <View style={[styles.monthFill, { width: `${Math.round((done / Math.max(1, list.length)) * 100)}%` }]} />
+        </View>
+        <Text style={styles.monthSub}>{done} / {list.length} dars · imtihon {exam}</Text>
+      </View>
     </View>
   );
 }
@@ -352,7 +392,11 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#4A5468', fontWeight: 'normal' },
   newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF7A1A' },
   content: { paddingHorizontal: 20, paddingBottom: 20 },
-  monthWrap: { paddingHorizontal: 20 },
+  jumps: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingBottom: 12 },
+  jump: { flex: 1, height: 48, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(11,18,32,0.08)' } as object,
+  jumpOn: { backgroundColor: '#0B1220' },
+  jumpText: { fontFamily: fonts.bodyHeavy, fontSize: 14, lineHeight: 18, color: '#0B1220', fontWeight: 'normal' },
+  jumpSub: { fontFamily: fonts.bodyBold, fontSize: 12, lineHeight: 15, color: '#4A5468', fontWeight: 'normal' },
   month: { backgroundColor: '#0B1220', borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
   monthIcon: { width: 48, height: 48, borderRadius: 15, backgroundColor: '#FFF4D1', alignItems: 'center', justifyContent: 'center' },
   monthBody: { flex: 1, gap: 6, minWidth: 0 },

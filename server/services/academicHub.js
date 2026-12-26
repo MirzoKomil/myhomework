@@ -719,13 +719,15 @@ async function loadProgress(pool, ids) {
     return Object.fromEntries(rows.map(r => [r.student_id, r.data || {}]));
 }
 
-// student-app/components/v2/lessons/data.ts lessonPercent bilan bir xil.
-function lessonPercent(progress, isVideo, totalParts) {
+// student-app/data/lessonContent.ts lessonPercent bilan bir xil: videosi hali joylanmagan
+// videodarsda (hasVideo=false) video qadami hisobga olinmaydi.
+function lessonPercent(progress, isVideo, totalParts, hasVideo = true) {
     const p = progress || {};
     const watch = isVideo ? (p.videoWatch ? 100 : 0) : (p.slidesWatch ? 100 : 0);
     const vocab = Math.round(([p.vocabList, p.vocabPractice].filter(v => v === true).length / 2) * 100);
     const done = Object.values(p.homeworkParts || {}).filter(v => v === true).length;
     const hw = totalParts ? Math.round((Math.min(done, totalParts) / totalParts) * 100) : 0;
+    if (isVideo && !watch && !hasVideo) return Math.round((vocab + hw) / 2);
     return Math.round((watch + vocab + hw) / 3);
 }
 
@@ -801,7 +803,7 @@ function summarizeStudent(student, mc, progress, parts, timeRows, totals, lastSe
     const perLesson = lessons.map((l, i) => {
         const content = mc.lessonContents[l.id] || {};
         const totalParts = (content.homeworkParts || []).length;
-        return { no: i + 1, id: l.id, percent: lessonPercent(progress[l.id], i % 2 === 0, totalParts), started: hasAnyProgress(progress[l.id]) };
+        return { no: i + 1, id: l.id, percent: lessonPercent(progress[l.id], i % 2 === 0, totalParts, !!content.videoUrl), started: hasAnyProgress(progress[l.id]) };
     });
     const reached = reachedLesson(progress, idToNoMap(lessons));
     const completed = perLesson.filter(l => l.percent >= 100).length;
@@ -1043,7 +1045,7 @@ async function lessonClassStats(pool, mc, students, n) {
         return {
             id: s.id, name: s.name, group: s.group, frozen: s.frozen,
             reached: reachedLesson(progress[s.id] || {}, lf.idToNo),
-            percent: cur ? lessonPercent(lp, isVideo, totalParts) : 0,
+            percent: cur ? lessonPercent(lp, isVideo, totalParts, !!mc.lessonContents[cur.id]?.videoUrl) : 0,
             watch: isVideo ? !!lp.videoWatch : !!lp.slidesWatch, vocab: !!lp.vocabList && !!lp.vocabPractice,
             homeworkDone: Object.values(lp.homeworkParts || {}).filter(Boolean).length, homeworkTotal: totalParts,
             bestPercent: own.length ? Math.round(own.reduce((x, r) => x + r.best_percent, 0) / own.length) : null,
@@ -1057,7 +1059,7 @@ async function lessonClassStats(pool, mc, students, n) {
         const lf = lessonFor.get(r.id);
         if (!lf.prev) return false;
         const totalParts = (mc.lessonContents[lf.prev.id]?.homeworkParts || []).length;
-        return lessonPercent(progress[r.id]?.[lf.prev.id], (n - 1) % 2 === 1, totalParts) < UNLOCK_PERCENT;
+        return lessonPercent(progress[r.id]?.[lf.prev.id], (n - 1) % 2 === 1, totalParts, !!mc.lessonContents[lf.prev.id]?.videoUrl) < UNLOCK_PERCENT;
     }).map(r => ({ id: r.id, name: r.name })) : [];
     return {
         students: rows,

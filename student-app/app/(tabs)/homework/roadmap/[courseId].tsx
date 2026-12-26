@@ -26,7 +26,7 @@ import { studentFeaturesForCourse } from '@/constants/studentFeatures';
 import { localizeCourseWording, useLang } from '@/i18n/LanguageContext';
 import type { TranslationKey } from '@/i18n/translations';
 import { LessonNode, LessonType } from '@/data/mock';
-import { getLessonContent, getLessonPossibleCoins, lessonLockState, mergeLessonContent } from '@/data/lessonContent';
+import { getLessonContent, getLessonPossibleCoins, computeLessonLocks, mergeLessonContent } from '@/data/lessonContent';
 import { AdminLessonContent, fetchMobileContent, invalidateCache, MobileContent } from '@/services/contentApi';
 import { useCoins, useLessonCoins } from '@/services/coinsStore';
 import { useLightning } from '@/services/lightningStore';
@@ -535,7 +535,7 @@ export default function RoadmapScreen() {
     // 1-dars ochiq turishi kerak edi — avval bu 3 ta bo'lgani sabab 2- va
     // 3-darslar ham hech qanday progress bo'lmasa ham ochiq ko'rinardi.
     const UNLOCKED_COUNT = 1;
-    let prevPercent = 100;
+    const locks = computeLessonLocks(adminLessons, mc.lessonContents, resolvedCourseLang, UNLOCKED_COUNT);
     const mapped: LessonNode[] = [];
     for (let i = 0; i < TOTAL_LESSONS; i++) {
       const l = adminLessons[i];
@@ -543,21 +543,11 @@ export default function RoadmapScreen() {
       const id = l?.id ?? String(lessonNum);
       const isVideoDay = i % 2 === 0;
 
-      // Qoida yagona: data/lessonContent.ts → lessonLockState.
-      const lockState = lessonLockState(i, l, prevPercent, UNLOCKED_COUNT);
+      // Qoida yagona: data/lessonContent.ts → computeLessonLocks.
+      const lockState = locks[i];
       const locked = lockState.locked;
       const lockReason: 'percent' | 'attendance' | undefined = lockState.reason;
       const requiredPercent = lockState.requiredPercent;
-
-      const videoCategory: ProgressCategory = isVideoDay ? 'video' : 'speaking';
-      const content = mergeLessonContent(getLessonContent(id, i, resolvedCourseLang), mc.lessonContents[id]);
-      const percent = Math.round(
-        (getCategoryProgress(id, videoCategory) +
-          getCategoryProgress(id, 'vocabulary') +
-          getCategoryProgress(id, 'homework', content.homeworkParts.length)) /
-          3
-      );
-      prevPercent = percent;
 
       mapped.push({
         id,

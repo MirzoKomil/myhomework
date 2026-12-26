@@ -1,3 +1,4 @@
+import { setVideolessLessons } from '@/services/videolessLessons';
 import { Platform } from 'react-native';
 
 import { getStudent, getToken, ready } from '@/services/studentAuthStore';
@@ -327,6 +328,11 @@ const contentCache = createSessionContentCache<MobileContent>(
         ...(content.homeworkParts ? { homeworkParts: supportedHomeworkParts(content.homeworkParts) } : {}),
         ...(content.audioDialogs ? { audioDialogs: normalizeAudioDialogs(content.audioDialogs) } : {}),
       }]));
+      // Videosi yo'q videodarslar (har kursda juft indeks — videodars) — foiz va qulf hisobi uchun.
+      const moduleVideos = new Set((data.moduleContents ?? []).filter((c) => c.type === 'video' && allowedVideoUrl(c.url)).map((c) => c.moduleId));
+      const lessonsWithModuleVideo = new Set((data.modules ?? []).filter((m) => moduleVideos.has(m.id)).map((m) => m.lessonId));
+      setVideolessLessons((data.courses ?? []).flatMap((c) => (data.lessons ?? []).filter((l) => l.courseId === c.id))
+        .filter((l) => !(lessonContents[l.id] as AdminLessonContent | undefined)?.videoUrl && !lessonsWithModuleVideo.has(l.id)).map((l) => l.id));
       return {
         courseLang: data.courseLang,
         courses: data.courses ?? [],

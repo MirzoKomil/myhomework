@@ -157,6 +157,7 @@ test('content API uses preview language, current token, and rejects wrong-langua
     '@/services/studentAuthStore': { ready: async () => {}, getToken: () => token, getStudent: () => student },
     '@/services/sessionContentCache': { createSessionContentCache },
     '@/services/lessonContentPolicy': lessonPolicy,
+    '@/services/videolessLessons': loadTs('student-app/services/videolessLessons.ts'),
   }, { window: browser, fetch: async (url, options) => {
     requests.push({ url, options });
     return { ok: true, json: async () => ({ courses: [{ id: 'course', lang: responseLang }], lessonContents: {} }) };
@@ -192,4 +193,32 @@ test('removed pronunciation bookmarks redirect; video marks done only on explici
   assert.equal((watch.match(/markDone\(/g) || []).length, 1);
   assert.match(watch, /onPress=\{async \(\) => \{ await markDone/);
   assert.match(watch, /disabled=\{!materials\?\.videoUrl\}/);
+});
+
+test("darslar qulfi: yetib borilgan darsgacha hammasi ochiq, videosi yo'q dars o'quvchini to'xtatmaydi", () => {
+  const videoless = loadTs('student-app/services/videolessLessons.ts');
+  const progress = {};
+  const cat = (id, c, total = 0) => {
+    const p = progress[id] || {};
+    if (c === 'homework') return total ? Math.round(((p.hw || 0) / total) * 100) : 0;
+    return p[c] || 0;
+  };
+  const { computeLessonLocks } = loadTs('student-app/data/lessonContent.ts', {
+    '@expo/vector-icons': {}, '@/data/bookStories': { BOOK_STORIES: [] }, '@/services/contentApi': {}, '@/services/bookProgressStore': {},
+    '@/services/lessonContentPolicy': lessonPolicy, '@/services/videolessLessons': videoless,
+    '@/services/lessonProgressStore': { getCategoryProgress: cat, getLessonProgress: () => ({}), loadLessonProgress: async () => {} },
+  });
+  const lessons = Array.from({ length: 72 }, (_, i) => ({ id: `l${i + 1}` }));
+  const contents = Object.fromEntries(lessons.map((l) => [l.id, { homeworkParts: [{ id: 'a', kind: 'fillBlank', title: 'A', blanks: [] }, { id: 'b', kind: 'fillBlank', title: 'B', blanks: [] }] }]));
+  const open = () => Array.from(computeLessonLocks(lessons, contents, 'russian')).filter((x) => !x.locked).map((x) => x.index + 1);
+  const full = { video: 100, speaking: 100, vocabulary: 100, hw: 2 };
+  assert.deepEqual(open(), [1]);
+  for (let i = 1; i <= 24; i++) progress[`l${i}`] = full;
+  progress.l10 = {}; // o'tkazib yuborilgan dars — 11-dars avval yopilib qolardi
+  assert.deepEqual(open(), Array.from({ length: 25 }, (_, i) => i + 1));
+  // 25-dars videosi yo'q: so'zlar 100%, vazifa yarmi — 75%, 26-dars ochiladi (avval 50% — yopiq edi).
+  progress.l25 = { vocabulary: 100, hw: 1 };
+  assert.equal(open().length, 25);
+  videoless.setVideolessLessons(['l25']);
+  assert.equal(open().length, 26);
 });
