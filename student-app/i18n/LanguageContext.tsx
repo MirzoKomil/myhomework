@@ -76,7 +76,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<AppLang>('uz');
   // Auth is loaded by RootLayout before this provider mounts. Use the actual
   // course immediately so hidden Domwork sections never flash on first render.
-  const [courseLang, setCourseLang] = useState<CourseLang>(student?.lang === 'russian' ? 'russian' : 'english');
+  const [courseLangState, setCourseLang] = useState<CourseLang>(student?.lang === 'russian' ? 'russian' : 'english');
   // URL orqali aniq til tanlangan bo'lsa, boshqa manbalar (real o'quvchi,
   // namuna o'quvchi) uni bekor qilmasligi kerak.
   const queryOverride = useRef<AppLang | null>(null);
@@ -130,6 +130,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   const pathname = usePathname();
+  // 26-dek: yangi ilova (/v2) havolasi faqat Domwork (rus tili) o'quvchilariga beriladi. Hali kirmagan
+  // o'quvchiga (login sahifasi, ikonka, nom) ham doim Domwork ko'rinadi — avval "Ingliz tilida… / Homework"
+  // chiqib, kirgandan keyingina rus tiliga o'tardi. CRM ichidagi ko'rish (iframe) o'z tanlovida qoladi.
+  const embedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const guestV2 = !token && !embedded && /^\/v2(\/|$)/.test(pathname || '');
+  const courseLang: CourseLang = guestV2 ? 'russian' : student?.lang ? (student.lang === 'russian' ? 'russian' : 'english') : courseLangState;
   // 5-vazifa: telefon "Bosh ekranga qo'shish" qilinganda ilova nomi va
   // ikonkasi kursga (ingliz/rus) mos chiqishi kerak — "Homework" ingliz
   // tili uchun, "Domwork" rus tili uchun. Bitta web build ikkala kursga

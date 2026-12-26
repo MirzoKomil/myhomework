@@ -279,7 +279,7 @@ app.get('/d/:code', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); 
 const studentWebDist = path.join(ROOT, 'student-app', 'dist');
 // HTML'dagi bundle havolasiga ?v= qo'shiladi (13-noy): bundle fayl nomi o'zgarmay yamalsa ham telefonlar
 // 4 soatlik keshdagi eskisini emas, yangisini oladi. Yangi tuzatishda shu raqamni oshiring.
-const STUDENT_JS_VER = '20261226a';
+const STUDENT_JS_VER = '20261226b';
 function sendStudentHtml(res, file, onMissing) {
     require('fs').readFile(file, 'utf8', (err, html) => {
         if (err) return onMissing();
