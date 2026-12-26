@@ -222,3 +222,12 @@ test("darslar qulfi: yetib borilgan darsgacha hammasi ochiq, videosi yo'q dars o
   videoless.setVideolessLessons(['l25']);
   assert.equal(open().length, 26);
 });
+
+test("eski APK'ga bahosiz jonli dars yozuvi berilmaydi, brauzerga to'liq ro'yxat ketadi", () => {
+  const { gradesForClient } = require('../server/services/oldAppCompat');
+  const data = { grades: [{ lessonId: 'a', scores: { activity: 5 } }, { lessonId: 'b' }], teacherRating: 4.5 };
+  assert.deepEqual(gradesForClient(data, 'okhttp/4.12.0'), { grades: [data.grades[0]], teacherRating: 4.5 });
+  assert.equal(gradesForClient(data, 'Mozilla/5.0 (Linux; Android 14) Chrome/130').grades.length, 2);
+  assert.equal(gradesForClient(data, undefined).grades.length, 1);
+  assert.equal(gradesForClient(null, 'okhttp/4'), null);
+});
