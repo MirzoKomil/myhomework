@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { fetchDemoStudentProfile } from '@/services/contentApi';
 import { getToken, useAuth } from '@/services/studentAuthStore';
+import { inTelegram, isCrmEmbed } from '@/services/telegramApp';
 import { translations, AppLang, TranslationKey } from './translations';
 
 // Bu kalit faqat o'quvchi Sozlamalardan o'zi tanlagan interfeys tilini
@@ -119,7 +120,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [student?.lang]);
 
   useEffect(() => {
-    if (token || queryCourseOverride.current) return;
+    // Telegram ichida kirmagan odamga namuna o'quvchi so'ralmaydi — kirish oynasi doim Domwork.
+    if (token || queryCourseOverride.current || inTelegram()) return;
     let cancelled = false;
     fetchDemoStudentProfile()
       .then((profile) => {
@@ -133,7 +135,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // 26-dek: yangi ilova (/v2) havolasi faqat Domwork (rus tili) o'quvchilariga beriladi. Hali kirmagan
   // o'quvchiga (login sahifasi, ikonka, nom) ham doim Domwork ko'rinadi — avval "Ingliz tilida… / Homework"
   // chiqib, kirgandan keyingina rus tiliga o'tardi. CRM ichidagi ko'rish (iframe) o'z tanlovida qoladi.
-  const embedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const embedded = isCrmEmbed();
   const guestV2 = !token && !embedded && /^\/v2(\/|$)/.test(pathname || '');
   const courseLang: CourseLang = guestV2 ? 'russian' : student?.lang ? (student.lang === 'russian' ? 'russian' : 'english') : courseLangState;
   // 5-vazifa: telefon "Bosh ekranga qo'shish" qilinganda ilova nomi va

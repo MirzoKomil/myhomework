@@ -13,6 +13,7 @@ import { v2Back } from '@/services/v2Nav';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { useHomeworkScores, type PartScore } from '@/components/v2/homework/scoreStore';
 import { R } from '@/constants/v2/routes';
@@ -215,7 +216,7 @@ export function GameHeader({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Oʻyindan chiqish"

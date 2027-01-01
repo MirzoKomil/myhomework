@@ -523,6 +523,9 @@ export type DemoProfileResponse = {
 
 export async function fetchDemoStudentProfile(): Promise<DemoProfileResponse | null> {
   const r = await authedFetch(DEMO_PROFILE_API_BASE);
+  // Server vaqtincha javob bermasa (qayta ishga tushyapti, band) — bu "hisob yaroqsiz" degani emas: bosh sahifa va
+  // Profil null'da hisobdan chiqaradi, shuning uchun null faqat kirish haqiqatan yaroqsiz bo'lganda qaytadi.
+  if (r.status === 429 || r.status >= 500) throw new Error(`HTTP ${r.status}`);
   if (!r.ok) return null;
   const data = await r.json();
   if (!data?.name) return null;

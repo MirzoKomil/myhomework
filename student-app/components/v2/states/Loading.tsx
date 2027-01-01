@@ -6,6 +6,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ScrollView, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { DLoading } from '@/components/v2/desktop/home/DStates';
 import { useIsDesktop } from '@/components/v2/desktop/useDesktop';
@@ -43,7 +44,7 @@ function LoadingMobile({ withNav = true }: { withNav?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen} accessibilityState={{ busy: true }}>
-      <ScrollView scrollEnabled={false} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 10 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <ScrollView scrollEnabled={false} contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 10 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.column}>
           <View style={styles.header}>
             <Bone w={44} h={44} r={22} />

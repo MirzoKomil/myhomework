@@ -11,6 +11,7 @@
 import * as Speech from 'expo-speech';
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { CoinIcon, SpeakerIcon } from '@/components/v2/practice/icons';
 import { GameHeader, goBack, reset } from '@/components/v2/practice/shared';
@@ -80,7 +81,7 @@ function BattleMobile() {
           right={<View style={{ width: 44 }} />}
         />
         {/* Sarlavha o'rtada — GameHeader matni bo'sh, shu yerda alohida */}
-        <View pointerEvents="none" style={[styles.centerTitle, { top: Math.max(insets.top, 44) + 10 }]}>
+        <View pointerEvents="none" style={[styles.centerTitle, { top: topInset(insets.top) + 10 }]}>
           <Text style={styles.roundTitle}>
             {phase === 'playing' ? `Raund ${Math.min(round + 1, totalRounds)} / ${totalRounds}` : phase === 'result' ? 'Oʻyin tugadi' : 'Raqib qidirilmoqda'}
           </Text>

@@ -19,6 +19,7 @@ import { WEB_FONT_BASE } from '@/constants/webFonts';
 import { LanguageProvider } from '@/i18n/LanguageContext';
 import { loadAuth, useAuth } from '@/services/studentAuthStore';
 import { invalidateCache } from '@/services/contentApi';
+import { isCrmEmbed } from '@/services/telegramApp';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -50,7 +51,7 @@ export default function RootLayout() {
   const [loaded, error] = useFonts(Platform.OS === 'web' ? webFonts : nativeFonts);
   const [authLoaded, setAuthLoaded] = useState(false);
   const { token, student } = useAuth();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
 
   // 29-okt: Domwork (rus tili) o'quvchisi eski ilovaga kirsa — yangi ilovaga (student/v2) o'tkaziladi.
   // Token ikkala ilovada umumiy (mh_student_token), qayta login so'ralmaydi. CRM ichidagi ko'rish (iframe)
@@ -63,13 +64,17 @@ export default function RootLayout() {
   }, [token, student?.lang, isEmbedded]);
   const canViewStudent = !!token || isEmbedded;
 
+  // Veb'da shrift kelmasa (sekin internet) ilova xato sahifasiga tushmaydi: matn tizim shriftida chiqadi, kelgach almashadi.
+  // Yangi ilova (/student/v2) bu eski shriftlarni umuman kutmaydi — o'zinikini app/v2/_layout.tsx yuklaydi.
+  const webV2 = Platform.OS === 'web' && typeof window !== 'undefined' && /^\/student\/v2(\/|$)/.test(window.location.pathname);
+  const fontsReady = loaded || webV2 || (Platform.OS === 'web' && !!error);
   useEffect(() => {
-    if (error) throw error;
+    if (error && Platform.OS !== 'web') throw error;
   }, [error]);
 
   useEffect(() => {
-    if (loaded && authLoaded) SplashScreen.hideAsync();
-  }, [loaded, authLoaded]);
+    if (fontsReady && authLoaded) SplashScreen.hideAsync();
+  }, [fontsReady, authLoaded]);
 
   // 5-vazifa: document.title endi bu yerda emas, i18n/LanguageContext'da
   // courseLang'ga ("Homework"/"Domwork") qarab dinamik belgilanadi — bu
@@ -105,7 +110,7 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  if (!loaded || !authLoaded) return null;
+  if (!fontsReady || !authLoaded) return null;
 
   return (
     <LanguageProvider>

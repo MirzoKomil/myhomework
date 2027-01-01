@@ -11,6 +11,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { BackIcon, ClockIcon, CloseIcon, HeadphonesIcon, PlusIcon, SearchIcon } from '@/components/v2/practice/icons';
 import {
@@ -125,7 +126,7 @@ function SearchScreenMobile() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
         <View style={styles.headRow}>
           <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={() => goBack()} style={styles.back}>
             <BackIcon />

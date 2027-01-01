@@ -13,6 +13,7 @@ import * as Speech from 'expo-speech';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import { FadeInUp } from '@/components/v2/motion';
 import { playSfx } from '@/services/sfx';
 import { praiseAnswer, resetPraiseRun, stopVoice } from '@/services/voicePraise';
@@ -95,7 +96,7 @@ function QuickCheckScreenMobile() {
   };
 
   const header = (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <HeaderButton kind="close" label="Yopish" fallback={R.lesson(id)} />
       <View style={{ flex: 1, gap: 6 }}>
         <View style={styles.headRow}>

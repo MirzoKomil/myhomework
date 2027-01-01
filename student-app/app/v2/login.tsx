@@ -55,7 +55,8 @@ export default function V2Login() {
   return useIsDesktop() ? <DLogin /> : <V2LoginMobile />;
 }
 
-function V2LoginMobile() {
+/** onDone — Telegram ichidagi kirish (TelegramGate): sahifaga o'tish o'rniga ilovaning o'zi ochiladi. */
+export function V2LoginMobile({ onDone, onBack }: { onDone?: () => void; onBack?: () => void } = {}) {
   const insets = useSafeAreaInsets();
   const { courseLang } = useLang();
   const brand = BRAND[courseLang === 'russian' ? 'russian' : 'english'];
@@ -91,6 +92,10 @@ function V2LoginMobile() {
       await setAuth(data.token, data.student);
       await loadLessonProgress(true);
       invalidateCache();
+      if (onDone) {
+        onDone();
+        return;
+      }
       // Onboarding savoli bir marta so'raladi — javob qurilmada saqlanadi.
       router.replace((await isOnboarded()) ? R.home : R.onboarding);
     } catch {
@@ -193,6 +198,11 @@ function V2LoginMobile() {
             >
               <Text style={styles.submitText}>{loading ? 'Kirilmoqda…' : 'Kirish'}</Text>
             </Pressable>
+            {!!onBack && (
+              <Pressable accessibilityRole="button" onPress={onBack} style={styles.backLink}>
+                <Text style={styles.forgotText}>Orqaga</Text>
+              </Pressable>
+            )}
 
             {/* Butun karta — Telegram'dagi menejerga havola. */}
             <Pressable accessibilityRole="link" onPress={openSupport} style={styles.help}>
@@ -281,6 +291,7 @@ const styles = StyleSheet.create({
   forgot: { alignSelf: 'flex-end', height: 44, marginTop: -8, marginBottom: -6, justifyContent: 'center' },
   forgotText: { fontFamily: fonts.bodyHeavy, fontSize: 14, color: '#2F5BFF', fontWeight: 'normal' },
   submit: { height: 56, borderRadius: 18, backgroundColor: '#2F5BFF', marginTop: 4, alignItems: 'center', justifyContent: 'center' },
+  backLink: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -4 },
   submitText: { fontFamily: fonts.bodyHeavy, fontSize: 17, color: '#FFFFFF', fontWeight: 'normal' },
   help: {
     marginTop: 'auto',

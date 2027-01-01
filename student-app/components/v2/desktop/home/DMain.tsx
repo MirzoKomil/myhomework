@@ -14,7 +14,7 @@
 import { lessonGoal, tashkentNow } from '@/components/v2/home/lessonGoal';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { RichText } from '@/components/RichText';
@@ -78,6 +78,7 @@ import {
   StarIcon,
   TgIcon,
 } from './icons';
+import { inTelegram, isCrmEmbed } from '@/services/telegramApp';
 
 /** Kunlik chaqmoq maqsadi — mobil bosh sahifadagi qiymat. */
 const DAILY_GOAL = 50;
@@ -197,7 +198,7 @@ export function DMain() {
   const dark = scheme === 'dark';
   const p = dark ? DARK : LIGHT;
   const { token, student } = useAuth();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
   const shell = useShellInfo();
 
   const [name, setName] = useCachedState('home.name', student?.name?.split(' ')[0] ?? '');
@@ -298,8 +299,9 @@ export function DMain() {
       if (token) {
         telegramLinkStatus().then((s) => {
           setBotLinked(s.linked);
-          setBotMandatory(!!s.mandatory && !s.linked);
-          if (s.mandatory && !s.linked) setBotOpen(true);
+          const must = !!s.mandatory && !s.linked && !inTelegram();
+          setBotMandatory(must);
+          if (must) setBotOpen(true);
         }).catch(() => setBotLinked(true));
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps

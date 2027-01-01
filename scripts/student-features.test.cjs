@@ -134,6 +134,7 @@ test('Russian course is selected before the first authenticated provider render'
     'expo-router': { usePathname: () => '/' },
     '@/services/contentApi': { fetchDemoStudentProfile() {} },
     '@/services/studentAuthStore': { useAuth: () => ({ token: 'fixture-token', student: { lang: 'russian' } }), getToken: () => 'fixture-token' },
+    '@/services/telegramApp': { inTelegram: () => false, isCrmEmbed: () => false },
     './translations': { translations },
   }).LanguageProvider;
   value = provider({ children: null }).props.value;

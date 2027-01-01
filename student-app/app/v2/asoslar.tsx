@@ -4,6 +4,7 @@
  */
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import {
   ArrowRightIcon,
@@ -63,7 +64,7 @@ export default function V2Foundation() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 24, paddingBottom: insets.bottom + 40 }]}
+      contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 24, paddingBottom: insets.bottom + 40 }]}
     >
       <View style={styles.column}>
         <View style={styles.intro}>

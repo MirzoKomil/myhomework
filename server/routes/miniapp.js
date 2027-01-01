@@ -4,6 +4,7 @@
 const express = require('express');
 const queue = require('../services/domworkBot/queue');
 const miniapp = require('../services/domworkBot/miniapp');
+const studentApp = require('../services/domworkBot/studentApp');
 const { configuration } = require('../services/domworkBot/config');
 
 module.exports = function createRouter({ pool, authRequired, getSalesManagerIdForUser, token = configuration().token, transcribe = miniapp.transcribe, synthesize = miniapp.synthesize }) {
@@ -18,7 +19,11 @@ module.exports = function createRouter({ pool, authRequired, getSalesManagerIdFo
     };
     const auth = req => miniapp.verifyInitData(req.get('X-Telegram-Init-Data'), token);
 
-    router.post('/open', handle(req => { const a = auth(req); return queue.transaction(pool, db => miniapp.open(db, a)); }));
+    router.post('/open', handle(req => { const a = auth(req); return queue.transaction(pool, async db => {
+        // Faol o'quvchi (suhbatda qolgan eski "Namuna dars" tugmasi orqali) — asosiy ilovaga o'tadi, lid hisoblanmaydi.
+        if ((await studentApp.find(db, String(a.user.id))).identity?.kind === 'student') return { studentApp: true };
+        return miniapp.open(db, a);
+    }); }));
     router.post('/state', handle(req => { const a = auth(req); return queue.transaction(pool, db => miniapp.state(db, a)); }));
     router.post('/event', handle(req => { const a = auth(req); return queue.transaction(pool, db => miniapp.track(db, a, req.body || {})); }));
     router.post('/request', handle(req => { const a = auth(req); return queue.transaction(pool, db => miniapp.request(db, a, req.body || {})); }));

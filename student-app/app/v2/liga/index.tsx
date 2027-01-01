@@ -13,6 +13,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { ArrowUpIcon, BoltFill, ChevronRightIcon, TickIcon, TimerIcon } from '@/components/v2/rewards/icons';
 import { currentWeekLabel, fallbackAvatar, fmt, TIERS, timeLeftLabel, weekEnd } from '@/components/v2/rewards/parts';
@@ -77,7 +78,7 @@ function V2LeagueMobile() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.hero, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.hero, { paddingTop: topInset(insets.top) + 10 }]}>
         <View style={[styles.column, { gap: 12 }]}>
           <View style={styles.heroTop}>
             <View style={{ flex: 1, minWidth: 0, gap: 10 }}>

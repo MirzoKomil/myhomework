@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { goBack } from '@/components/v2/settings/parts';
 import { colors, fonts } from '@/constants/v2/tokens';
@@ -30,7 +31,7 @@ export function HeaderButton({ kind, label, fallback }: { kind: 'back' | 'close'
 export function TitleHeader({ title, subtitle, fallback }: { title: string; subtitle?: string; fallback: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[s.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <HeaderButton kind="back" label="Orqaga" fallback={fallback} />
       <View style={s.titleCol}>
         <Text accessibilityRole="header" style={[s.title, { fontFamily: displayFont(title) }]} numberOfLines={2}>

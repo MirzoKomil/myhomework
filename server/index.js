@@ -242,6 +242,9 @@ app.use('/api/domwork/staff-telegram', require('./routes/staffTelegram')({pool:c
     authRequired:require('./middleware/auth').authRequired}));
 app.use('/api/domwork/student-telegram', require('./routes/studentTelegram')({pool:crmDb.pool,runtime:domworkBot,
     authRequired:require('./middleware/auth').authRequired}));
+// O'quvchi ilovasiga bot ichidan parolsiz kirish (Telegram imzosi bilan).
+app.use('/api/student-app', require('./routes/studentApp')({ pool: crmDb.pool, crm: crmDb, authRequired: require('./middleware/auth').authRequired,
+    signToken: require('./middleware/auth').signToken, jwtSecret: require('./middleware/auth').JWT_SECRET }));
 app.use('/api/miniapp', require('./routes/miniapp')({ pool: crmDb.pool, authRequired: require('./middleware/auth').authRequired,
     getSalesManagerIdForUser: crmDb.getSalesManagerIdForUser }));
 app.use('/api/domwork/group-gate', require('./routes/groupGate')({ pool: crmDb.pool,
@@ -279,11 +282,17 @@ app.get('/d/:code', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); 
 const studentWebDist = path.join(ROOT, 'student-app', 'dist');
 // HTML'dagi bundle havolasiga ?v= qo'shiladi (13-noy): bundle fayl nomi o'zgarmay yamalsa ham telefonlar
 // 4 soatlik keshdagi eskisini emas, yangisini oladi. Yangi tuzatishda shu raqamni oshiring.
-const STUDENT_JS_VER = '20261226b';
-function sendStudentHtml(res, file, onMissing) {
+const STUDENT_JS_VER = '20270102a';
+const telegramShell = require('./services/telegramShell');
+function sendStudentHtml(req, res, file, onMissing) {
     require('fs').readFile(file, 'utf8', (err, html) => {
         if (err) return onMissing();
         res.setHeader('Cache-Control', 'no-cache');
+        // Yangi ilova (v2) Telegram ichida ham ochiladi; bot tugmasidan kelganda ochilish ekrani qo'shiladi.
+        if (/^\/student\/v2(\/|$)/.test(req.baseUrl + req.path)) {
+            telegramShell.headers(res);
+            if (req.query.tg !== undefined) html = telegramShell.inject(html);
+        }
         res.type('html').send(html.replace(/(\/_expo\/static\/js\/web\/entry-[a-f0-9]+\.js)(?!\?)/g, `$1?v=${STUDENT_JS_VER}`));
     });
 }
@@ -295,7 +304,7 @@ app.use('/student', (req, res, next) => {
     const fsm = require('fs');
     try { if (fsm.statSync(file).isDirectory()) file = path.join(file, 'index.html'); } catch { if (!path.extname(file)) file += '.html'; }
     if (!file.endsWith('.html') || !fsm.existsSync(file)) return next();
-    sendStudentHtml(res, file, next);
+    sendStudentHtml(req, res, file, next);
 });
 app.use('/student', express.static(studentWebDist, {
     extensions: ['html'], index: 'index.html', redirect: false,
@@ -316,7 +325,7 @@ app.get(['/student', '/student/*'], (req, res, next) => {
     // borishi kerak — aks holda iPhone'da "Bosh ekranga qo'shish" eski
     // ilovani ochadi. Dinamik yo'llar (/student/v2/dars/...) ham shunga.
     const isV2 = /^\/student\/v2(\/|$)/.test(req.path);
-    sendStudentHtml(res, path.join(studentWebDist, isV2 ? 'v2/index.html' : 'index.html'), () => res.status(404).send('O\'quvchi ilovasi topilmadi.'));
+    sendStudentHtml(req, res, path.join(studentWebDist, isV2 ? 'v2/index.html' : 'index.html'), () => res.status(404).send('O\'quvchi ilovasi topilmadi.'));
 });
 
 // Domwork Teacher — ustoz/yordamchi telefon ilovasi (Android qobig'i shu sahifani ochadi).

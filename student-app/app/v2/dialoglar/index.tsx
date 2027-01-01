@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { dialogCount, getDialogProgress } from '@/components/v2/library/data';
 import { BackButton, Column, currentLesson, Display, FilterTabs, go, T, titlesMatch } from '@/components/v2/library/shared';
@@ -79,7 +80,7 @@ function DialogListScreenMobile() {
   const heardOf = (t: Topic) => (prog[t.id]?.heard ? dialogCount(t) : 0);
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: topInset(insets.top) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
       <Column>
         <View style={styles.header}>
           <BackButton fallback={R.practice} />

@@ -107,6 +107,10 @@ async function run(db,now=new Date()) {
     await guarded(db,'miniapp_nudge',async()=>{ await require('./miniapp').nudge(db,now); });
     // «Hozir qo'ng'iroq» so'rovi va'da vaqtida natijasiz — sotuv guruhi va menejerga eslatma.
     await guarded(db,'sales_sla',async()=>{ await require('./miniapp').salesSla(db,now); });
+    // O'quvchi ilovasi Telegram ichida: yangi o'quvchini tabriklash, "Darslarim" tugmasi, 10:00 da "N-dars ochiq" eslatmasi.
+    await guarded(db,'student_welcome',async()=>{ await require('./studentApp').welcomeNew(db); });
+    await guarded(db,'student_menu',async()=>{ await require('./studentApp').backfillMenus(db); });
+    await guarded(db,'lesson_reminder',async()=>{ await require('./studentApp').remindLessons(db,settings,clock,now); });
     const expires=()=>new Date(now.getTime()+3*60000).toISOString();
     await guarded(db,'reminders',async()=>{ if(settings.remindersEnabled) {
         const students=(await db.query("SELECT * FROM students WHERE subject='russian'")).rows.filter(policy.activeStudent);
@@ -119,7 +123,8 @@ async function run(db,now=new Date()) {
             for(const minute of [15]) if(checkpoint(at,minute,now)) await once(db,`class:${student.id}:${atText}:${minute}`,async()=>{
                 const message=`🔔 ${T.esc(T.first(student.name))}, darsingiz ${T.b(minute+' daqiqadan')} keyin — soat ${T.b(hhmm(at))} da boshlanadi!${group?`\n\n👥 Guruh: ${T.esc(group.inviteLink)}`:''}\n\nTayyorlaning, ustozingiz kutadi ✍️`;
                 const groupGuard=group?{_studentGroup:{studentId:student.id,groupId:group.id}}:{};
-                await events.privateMessage(db,`reminder:${student.id}:${atText}:${minute}`,identity,message,{...T.HTML,_setting:'remindersEnabled',_expiresAt:expires(),_schedule:{studentId:student.id,at:atText},...groupGuard});
+                await events.privateMessage(db,`reminder:${student.id}:${atText}:${minute}`,identity,message,{...T.HTML,_setting:'remindersEnabled',_expiresAt:expires(),_schedule:{studentId:student.id,at:atText},...groupGuard,
+                    reply_markup:require('./studentApp').openMarkup('📚 Darsni ochish',{open:'dars'})});
                 await learningMessage(db,`group-class:${group?.id}:${atText}:${minute}`,group,`🔔 Dars ${T.b(minute+' daqiqadan')} keyin — soat ${T.b(hhmm(at))} da boshlanadi!\nHammani kutamiz 📚`,{...T.HTML,_setting:'remindersEnabled',_expiresAt:expires(),_schedule:{studentId:student.id,at:atText,teacherId:student.teacher_id},...groupGuard});
             });
             const end=new Date(at.getTime()+(Number(student.lesson_duration)||15)*60000);

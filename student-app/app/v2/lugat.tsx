@@ -18,6 +18,7 @@ import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { getMyWords, loadCurrentLesson, plainWord, useMistakeCount, type MyWord } from '@/components/v2/practice/shared';
 import { BackIcon, ChevronThinIcon, MistakeRepeatIcon, ReviewIcon, SearchIcon, SpeakerIcon } from '@/components/v2/rewards/icons';
@@ -118,7 +119,7 @@ function V2LugatMobile() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.top, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.top, { paddingTop: topInset(insets.top) + 10 }]}>
         <View style={[styles.column, { gap: 12 }]}>
           <View style={styles.headRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={() => goBack(R.practice)} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>

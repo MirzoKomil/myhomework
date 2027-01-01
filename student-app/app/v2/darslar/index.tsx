@@ -12,6 +12,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { useHomeworkScores } from '@/components/v2/homework/scoreStore';
 import {
@@ -115,7 +116,7 @@ function PathScreenMobile() {
   return (
     <View style={styles.screen}>
       <View style={styles.column}>
-        <View style={[styles.top, { paddingTop: Math.max(insets.top, 44) + 14 }]}>
+        <View style={[styles.top, { paddingTop: topInset(insets.top) + 14 }]}>
           <View style={styles.titleRow}>
             <Text accessibilityRole="header" style={styles.h1}>Darslar</Text>
             <Text style={styles.count}>{doneCount} / {lessons.length || 72} tugadi</Text>

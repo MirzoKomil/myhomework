@@ -15,6 +15,8 @@ import { designImages } from '@/constants/v2/designImages';
 import { R } from '@/constants/v2/routes';
 import { invalidateCache } from '@/services/contentApi';
 import { clearAuth } from '@/services/studentAuthStore';
+import { inTelegram } from '@/services/telegramApp';
+import { telegramSignOut } from '@/services/telegramGate';
 
 import { CloseIcon, H, LogoutIcon, T } from './ui';
 
@@ -23,6 +25,13 @@ export function DLogoutConfirm({ visible, onClose }: { visible: boolean; onClose
   const confirm = async () => {
     if (busy) return;
     setBusy(true);
+    // Telegram ichida: login sahifasi emas, "Qayta kirish" ekrani (telegramGate.ts) — parol kerak emas.
+    if (inTelegram()) {
+      onClose();
+      router.replace(R.home as Href);
+      await telegramSignOut();
+      return;
+    }
     try {
       await clearAuth();
       invalidateCache();
@@ -47,7 +56,9 @@ export function DLogoutConfirm({ visible, onClose }: { visible: boolean; onClose
             Hisobdan chiqasizmi?
           </H>
           <T f="body" size={15} color="#4A5468" lh={23.25} style={{ textAlign: 'center' }}>
-            Oflayn yuklangan darslar oʻchmaydi. Qayta kirish uchun login va parolingiz kerak boʻladi.
+            {inTelegram()
+              ? 'Natijalaringiz saqlanadi. Qaytib kirish uchun «Qayta kirish»ni bosasiz, parol kerak emas.'
+              : 'Oflayn yuklangan darslar oʻchmaydi. Qayta kirish uchun login va parolingiz kerak boʻladi.'}
           </T>
         </View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>

@@ -13,6 +13,7 @@ import { v2Back } from '@/services/v2Nav';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { ArrowRight, BackIcon, CheckIcon } from '@/components/v2/home/icons';
 import { GOAL_KEY, ONBOARDED_KEY } from '@/components/v2/home/shared';
@@ -84,7 +85,7 @@ function V2OnboardingMobile() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        <View style={[styles.column, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.column, { paddingTop: topInset(insets.top) + 10 }]}>
           <View style={styles.topRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={back} style={styles.back}>
               <BackIcon />

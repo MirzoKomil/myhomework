@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { designImages } from '@/constants/v2/designImages';
 import { fonts } from '@/constants/v2/tokens';
@@ -31,7 +32,7 @@ export function fmt(n: number) {
 export function ScreenHeader({ title, fallback, right, overline }: { title: string; fallback: string; right?: ReactNode; overline?: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <View style={styles.column}>
         <View style={styles.row}>
           <Pressable

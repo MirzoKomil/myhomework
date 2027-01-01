@@ -12,6 +12,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
@@ -62,7 +63,7 @@ function GrammarListScreenMobile() {
   const pct = total ? (learned / total) * 100 : 0;
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: topInset(insets.top) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
       <Column>
         <View style={styles.top}>
           <View style={styles.headRow}>

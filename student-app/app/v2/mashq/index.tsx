@@ -11,6 +11,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { ArrowIcon, SearchIcon } from '@/components/v2/practice/icons';
 import { PracticeNav, fmtTime, getMyWords, reset, useCurrentLesson, useMistakeCount, useRecords } from '@/components/v2/practice/shared';
@@ -93,7 +94,7 @@ function PracticeMobile() {
     <View style={styles.screen}>
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 10 }]}
+        contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 10 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.column}>

@@ -8,12 +8,13 @@ const callbacks = require('./callbacks');
 const controls = require('./controls');
 const discovery = require('./discovery');
 const funnel = require('./funnel');
+const studentApp = require('./studentApp');
 const money = value => new Intl.NumberFormat('uz-UZ').format(Number(value) || 0).replace(/[\u00a0\u202f]/g, ' ') + ' UZS';
 const text = value => String(value ?? '').slice(0, 200);
 const empty = 'Hozircha ma’lumot yo‘q.';
 function keyboard(identity) {
-    const buttons = policy.menu(identity).map(([, label]) => ({ text: label }));
-    const rows = []; for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+    const buttons = policy.menu(identity).map(([id, label]) => ({ text: label, ...(id === 'app' ? { style: 'primary' } : {}) }));
+    const rows = buttons[0]?.style ? [buttons.splice(0, 1)] : []; for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
     return { keyboard: rows, resize_keyboard: true };
 }
 function chunks(value, max = 3500) {
@@ -132,16 +133,24 @@ function createHandler({ crm }) {
                 return;
             }
             if (message.contact) {
-                if(!identity && await funnel.enabled(db)) {
+                // Natija mini ilovaga ham kerak ("Sizni tanib olaylik" ekrani raqamni shu xabar orqali yuboradi).
+                const guest = !identity && await funnel.enabled(db);
+                try { identity = await store.linkContact(db, message); }
+                catch(error) {
+                    if(!error.status || error.status >= 500) throw error;
+                    await studentApp.contactResult(db, sender, error.status===404 ? 'not-found' : error.message);
                     // CRMda o'quvchi/xodim/sinov topilmasa — mehmon lid sifatida voronkada davom etadi.
-                    try { identity = await store.linkContact(db, message); }
-                    catch(error) { if(error.status===404) return await funnel.contact(db,update,message); throw error; }
-                    await discovery.contactLinked(db,identity);
-                    return await reply(`Assalomu alaykum, ${text(identity.name)}!\nDomwork shaxsiy kabinetingiz ochildi.`);
+                    if(guest && error.status===404) return await funnel.contact(db,update,message);
+                    throw error;
                 }
-                identity = await store.linkContact(db, message);
+                await studentApp.contactResult(db, sender, identity.kind==='student' ? '' : 'not-student');
                 await discovery.contactLinked(db,identity);
-                return await reply(`Assalomu alaykum, ${text(identity.name)}!\nDomwork shaxsiy kabinetingiz ochildi.`);
+                await reply(`Assalomu alaykum, ${text(identity.name)}!\nDomwork shaxsiy kabinetingiz ochildi.`);
+                if(identity.kind==='student') {
+                    await studentApp.ensureMenu(db, identity);
+                    await reply(studentApp.openText(identity), { ...require('./tone').HTML, reply_markup: studentApp.openMarkup('📚 Darslarimni ochish') });
+                }
+                return;
             }
             const command = /^\/(start|menu|stop|cancel)$/i.test(String(message.text || '').trim()) ? String(message.text).trim().toLowerCase() : String(message.text || '').trim();
             if (command === '/stop') {
@@ -149,12 +158,15 @@ function createHandler({ crm }) {
                 else await funnel.pause(db, sender);
                 return await reply('Avtomatik xabarlar to‘xtatildi. Davom ettirish uchun /start bosing.', { reply_markup: { remove_keyboard: true } });
             }
+            // Ilovani ochish tugmasi — hamma uchun (kim ekanini ilovaning o'zi Telegram imzosi bilan aniqlaydi).
+            if (/^\/(ilova|darslarim)(?:@Domworkuz_bot)?$/i.test(command))
+                return await reply(studentApp.openText(identity), { ...require('./tone').HTML, reply_markup: studentApp.openMarkup('📚 Ilovani ochish') });
             if (!identity && await funnel.enabled(db)) return await funnel.message(db, update);
             if (!identity) return await reply('CRM akkauntingizni aniqlash uchun o‘zingizning telefon raqamingizni yuboring.\n\nTelegramdagi raqamingiz CRMdagidan boshqa bo‘lsa: o‘quvchilar — Domwork ilovasi → Profil → “Telegram botni ulash”; xodimlar — CRM → Sozlamalar → Bildirishnomalar → Telegram bot → “Ulash”.',
                 { reply_markup: { keyboard: [[{ text: '📱 Telefon raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
             if (command === '/start' || command === '/menu') {
                 await db.query('UPDATE domwork_bot_links SET paused=false WHERE telegram_id=$1', [sender]);
-                if(identity.kind==='student') await discovery.requestStudent(db,identity.id);
+                if(identity.kind==='student') { await discovery.requestStudent(db,identity.id); await studentApp.ensureMenu(db,{ ...identity, paused:false }); }
                 await store.setSession(db, sender, null);
                 await reply(`Assalomu alaykum, ${text(identity.name)}! Kerakli bo‘limni tanlang.`);
                 if (command === '/start') await require('./staffActivation').onStart(db, update, identity);
@@ -305,6 +317,11 @@ function createHandler({ crm }) {
             if (identity.role === 'student') {
                 // Never use demo-student fallback: every adapter receives the verified CRM id.
                 if (!identity.id) throw policy.error(403, 'O‘quvchi akkaunti topilmadi');
+                // Klaviatura tugmasidan ochilgan mini ilovaga Telegram imzo bermaydi — shuning uchun xabar ichidagi tugma.
+                if (action === 'app') {
+                    await studentApp.ensureMenu(db, identity);
+                    return await reply(studentApp.openText(identity), { ...require('./tone').HTML, reply_markup: studentApp.openMarkup('📚 Darslarimni ochish') });
+                }
                 if (action === 'credentials') {
                     const row = (await db.query("SELECT phone,extra_data FROM students WHERE id=$1 AND subject='russian'", [identity.id])).rows[0];
                     const last4 = policy.phone(row?.phone).slice(-4);

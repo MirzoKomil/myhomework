@@ -13,6 +13,7 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { BackIcon, SavedCheckIcon, SpeakerIcon, SwapIcon } from '@/components/v2/practice/icons';
 import {
@@ -136,7 +137,7 @@ function TranslatorScreenMobile() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: Math.max(insets.bottom, 30) }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 10, paddingBottom: Math.max(insets.bottom, 30) }]} keyboardShouldPersistTaps="handled">
         <View style={styles.column}>
           <View style={styles.header}>
             <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={() => goBack()} style={styles.back}>

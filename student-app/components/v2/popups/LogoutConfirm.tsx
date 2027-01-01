@@ -17,6 +17,8 @@ import { fonts } from '@/constants/v2/tokens';
 import { R } from '@/constants/v2/routes';
 import { invalidateCache } from '@/services/contentApi';
 import { clearAuth } from '@/services/studentAuthStore';
+import { inTelegram } from '@/services/telegramApp';
+import { telegramSignOut } from '@/services/telegramGate';
 import { DLogoutConfirm } from '@/components/v2/desktop/profile/DLogoutConfirm';
 import { useIsDesktop } from '@/components/v2/desktop/useDesktop';
 
@@ -31,6 +33,13 @@ function LogoutConfirmPopupMobile({ visible, onClose }: { visible: boolean; onCl
   const confirm = async () => {
     if (busy) return;
     setBusy(true);
+    // Telegram ichida: login sahifasi emas, "Qayta kirish" ekrani (telegramGate.ts) — parol kerak emas.
+    if (inTelegram()) {
+      onClose();
+      router.replace(R.home as Href);
+      await telegramSignOut();
+      return;
+    }
     try {
       await clearAuth();
       invalidateCache();
@@ -68,7 +77,9 @@ function LogoutConfirmPopupMobile({ visible, onClose }: { visible: boolean; onCl
               Hisobdan chiqasizmi?
             </Text>
             <Text style={styles.body}>
-              Oflayn yuklangan darslar oʻchmaydi. Qayta kirish uchun login va parolingiz kerak boʻladi.
+              {inTelegram()
+                ? 'Natijalaringiz saqlanadi. Qaytib kirish uchun «Qayta kirish»ni bosasiz, parol kerak emas.'
+                : 'Oflayn yuklangan darslar oʻchmaydi. Qayta kirish uchun login va parolingiz kerak boʻladi.'}
             </Text>
             <View style={styles.buttons}>
               <Pressable
