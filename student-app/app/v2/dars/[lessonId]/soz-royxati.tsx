@@ -11,6 +11,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { goBack, learnedWordIds, useSeenWords } from '@/components/v2/lessons/data';
 import { BackChevronIcon, CheckAlt, SpeakerSmallIcon } from '@/components/v2/lessons/icons';
@@ -73,7 +74,7 @@ function WordListScreenMobile() {
   return (
     <View style={styles.screen}>
       <Column>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={() => goBack(R.lesson(id))} style={({ pressed }) => [partStyles.hbtn, pressed && partStyles.pressed]}>
             <BackChevronIcon />
           </Pressable>

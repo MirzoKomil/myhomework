@@ -13,6 +13,7 @@ import { resetPraiseRun, stopVoice } from '@/services/voicePraise';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { CloseIcon } from '@/components/v2/homework/icons';
 import { isTeacherGraded, loadLessonInfo, partLabel, type LessonInfo } from '@/components/v2/homework/lib';
@@ -108,7 +109,7 @@ function MistakeReviewScreenMobile() {
 
   return (
     <View style={st.screen}>
-      <View style={[st.column, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[st.column, { paddingTop: topInset(insets.top) + 10 }]}>
         <LabelHeader
           label="Bugungi xatolar"
           current={total ? step + 1 : 0}

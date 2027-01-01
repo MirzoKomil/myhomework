@@ -97,6 +97,23 @@ async function confirm(pool,actor,input={}){
         return{ok:true};
     });
 }
+// Telegram ichidagi ilovada (mini app) login va parol bilan kirgan o'quvchi: ikkala tomon ham tasdiqlangan —
+// o'quvchi tirik sessiya bilan, Telegram esa imzo (initData) bilan. Keyingi safar parol so'ralmaydi.
+async function linkVerified(pool,actor,user){
+    const telegramId=policy.telegramId(user?.id);
+    if(!telegramId)throw policy.error(400,'Telegram foydalanuvchisi topilmadi');
+    return queue.transaction(pool,async db=>{
+        await db.query("SELECT pg_advisory_xact_lock(hashtext('domwork-bot-links'))");
+        const student=await owner(db,actor),linked=await existing(db,student.id);
+        if(linked?.telegram_id===telegramId)return{ok:true,linked:true};
+        // Havola qadami yo'q: so'rov qatori darhol "claimed" holatda yaratiladi, tokeni hech kimga berilmaydi.
+        const row=(await db.query(`INSERT INTO domwork_student_telegram_requests(id,student_id,session_jti,token_hash,state,telegram_id,telegram_name,telegram_username,claimed_at,expires_at)
+            VALUES($1,$2,$3,$4,'claimed',$5,$6,$7,NOW(),NOW()+INTERVAL '15 minutes') RETURNING *`,[randomUUID(),student.id,actor.jti,hash(randomBytes(32).toString('base64url')),telegramId,
+            String([user.first_name,user.last_name].filter(Boolean).join(' ')).slice(0,160),String(user.username||'').slice(0,64)])).rows[0];
+        await finalize(db,row,student,telegramId,'mini-app');
+        return{ok:true,linked:true};
+    });
+}
 // Ulanishni yakunlash. Chaqiruvchi advisory lock'ni ushlab turadi.
 async function finalize(db,row,student,telegramId,method){
     const occupied=(await db.query('SELECT account_kind,account_id FROM domwork_bot_links WHERE telegram_id=$1',[telegramId])).rows[0],linked=await existing(db,student.id);
@@ -110,15 +127,17 @@ async function finalize(db,row,student,telegramId,method){
     await require('./discovery').requestStudent(db,student.id);
     const identity=await require('./store').identity(db,telegramId);
     if(!identity)return;
-    const {keyboard}=require('./handlers'), T=require('./tone');
+    const {keyboard}=require('./handlers'), T=require('./tone'), app=require('./studentApp');
     await require('./store').enqueue(db,{key:'student-link:'+row.id,targetId:telegramId,role:'student',account:identity,
-        payload:{chat_id:telegramId,text:welcome(identity),reply_markup:keyboard(identity),...T.HTML}});
+        payload:{chat_id:telegramId,text:welcome(identity,method),reply_markup:keyboard(identity),...T.HTML}});
+    await app.setWelcome(db,student.id,'sent');
+    await app.ensureMenu(db,identity);
 }
-function welcome(identity){
+function welcome(identity,method=''){
     const T=require('./tone');
     return `🎉 Tabriklaymiz, ${T.esc(T.first(identity.name))}! Telegram Domwork ilovangizga ulandi.\n\n`
-        +'Endi shu yerda:\n🔔 darsdan 15 daqiqa oldin eslatma va jonli dars havolasi\n📊 baho va vazifa natijalari\n💳 to‘lov va shartnoma\n🔑 login va parol\n\n'
-        +'Ilovaga qayting — oyna o‘zi yopiladi. Pastdagi menyudan kerakli bo‘limni tanlang 👇';
+        +'Endi shu yerda:\n📚 darslaringiz — «Darslarim»ni bossangiz, ilova parolsiz ochiladi\n🔔 darsdan 15 daqiqa oldin eslatma va jonli dars havolasi\n📊 baho va vazifa natijalari\n💳 to‘lov va shartnoma\n🔑 login va parol\n\n'
+        +(method==='mini-app'?'Pastdagi menyudan kerakli bo‘limni tanlang 👇':'Ilovaga qayting — oyna o‘zi yopiladi. Pastdagi menyudan kerakli bo‘limni tanlang 👇');
 }
 async function finishPending(db,telegramId){
     await db.query("SELECT pg_advisory_xact_lock(hashtext('domwork-bot-links'))");
@@ -136,4 +155,4 @@ async function cancel(pool,actor,input={}){
         return{ok:true};
     });
 }
-module.exports={SCHEMA,init,owner,status,create,claim,confirm,finishPending,cancel,redact,startHash,welcome};
+module.exports={SCHEMA,init,owner,status,create,claim,confirm,linkVerified,finishPending,cancel,redact,startHash,welcome};

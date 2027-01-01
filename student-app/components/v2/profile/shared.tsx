@@ -10,6 +10,7 @@ import { v2Back } from '@/services/v2Nav';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { fonts } from '@/constants/v2/tokens';
 import { CERTIFICATES } from '@/data/certificates';
@@ -216,7 +217,7 @@ export function Header({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[s.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={() => goBack(fallback)} style={s.back}>
         {variant === 'b' ? <BackIcon2 /> : <BackIcon />}
       </Pressable>

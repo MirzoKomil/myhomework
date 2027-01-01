@@ -61,6 +61,20 @@ export function v2Tab(href: string) {
   router.dismissTo(href as Href);
 }
 
+const ROOTS = ['/v2', '/v2/darslar', '/v2/mashq', '/v2/liga', '/v2/profil'];
+/**
+ * Telegram'ning "Orqaga" tugmasi uchun: ochilgan sahifaning bir pog'ona yuqorisi
+ * (tarix bo'lmasa shunga qaytiladi). Pastki menyu sahifalarida null — tugma yashirin.
+ */
+export function v2Parent(path: string): string | null {
+  const clean = path.replace(/\/+$/, '') || '/v2';
+  if (ROOTS.includes(clean)) return null;
+  const parts = clean.split('/'); // ['', 'v2', 'dars', id, ...]
+  if (parts.length <= 4 && parts[2] === 'dars') return '/v2/darslar';
+  if (parts[2] === 'imtihon') return '/v2/imtihonlar';
+  return parts.slice(0, -1).join('/') || '/v2';
+}
+
 /** Faqat testlar uchun. */
 export function __resetV2Trail() {
   trail.length = 0;

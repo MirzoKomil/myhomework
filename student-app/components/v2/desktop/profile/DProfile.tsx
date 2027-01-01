@@ -13,7 +13,7 @@
  */
 import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, type ReactNode } from 'react';
-import { Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { fmtNum } from '@/components/v2/desktop/Shell';
 import { useShellInfo } from '@/components/v2/desktop/shellData';
@@ -85,6 +85,7 @@ import {
   TgIcon,
   VideoIcon,
 } from './ui';
+import { isCrmEmbed } from '@/services/telegramApp';
 
 const DAILY_GOAL = 50;
 
@@ -96,7 +97,7 @@ const formatStudentId = (value?: string) => {
 
 export function DProfile() {
   const { token, student } = useAuth();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
   const { courseLang } = useLang();
   const avatarUri = useAvatarUri();
   const lightning = useLightning();

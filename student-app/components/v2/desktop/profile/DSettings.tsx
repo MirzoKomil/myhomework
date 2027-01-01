@@ -11,7 +11,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Redirect, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { BotConnectPopup } from '@/components/v2/popups/BotConnect';
 import { dm, parseIso } from '@/components/v2/profile/shared';
@@ -28,6 +28,7 @@ import { setVoicePraiseEnabled, useVoicePraiseEnabled } from '@/services/voicePr
 
 import { SettingsLayout, useSettingsInfo } from './settingsNav';
 import { BellIcon, CameraIcon, CardIcon, CheckIcon, ChevronIcon, DevicesIcon, DownloadIcon, FlameIcon, GlobeIcon, go, H, MoonIcon, Over, QuestionIcon, ShieldIcon, T, TgIcon, Toggle, VideoIcon } from './ui';
+import { isCrmEmbed } from '@/services/telegramApp';
 
 const REMINDERS_KEY = 'mh_v2_reminders';
 type ReminderKey = 'lesson' | 'live' | 'streak';
@@ -39,7 +40,7 @@ export function DSettings() {
   const { token } = useAuth();
   const { lang } = useLang();
   const avatarUri = useAvatarUri();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
   const info = useSettingsInfo();
   const [reminders, setReminders] = useState(DEFAULT_REMINDERS);
   const [botLinked, setBotLinked] = useState<boolean | null>(null);

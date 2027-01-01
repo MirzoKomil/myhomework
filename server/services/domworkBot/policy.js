@@ -4,7 +4,8 @@ const ROLES = ['admin', 'rop', 'sales', 'marketing', 'teacher', 'assistant', 'ak
 const GROUP_TYPES = ['trial', 'classroom', 'sales', 'marketing', 'teachers', 'family', 'beacon'];
 const MENUS = {
     trial: [['trial-group','👥 Sinov darsi guruhi'],['course','📚 Kurs haqida ma’lumot'],['platform','💻 Platforma haqida ma’lumot'],['contact','📞 Bog‘lanish'],['results','🏆 Natijalar']],
-    student: [['credentials','🔑 Login & Parol'],['grades','📊 Natijalari & Baholari'],['groups','👥 Guruh va Kanallar'],['schedule','📅 Dars jadvali'],['payments','💳 Mening to‘lovim'],['contract','📄 Shartnoma'],['book','📦 Kitobim qayerda?'],['attendance','✅ Attendance (Davomat)']],
+    // 'app' — asosiy o'quvchi ilovasi (Telegram Mini App): klaviaturada alohida, ko'k qatorda turadi (handlers.keyboard).
+    student: [['app','📚 Darslarim'],['credentials','🔑 Login & Parol'],['grades','📊 Natijalari & Baholari'],['groups','👥 Guruh va Kanallar'],['schedule','📅 Dars jadvali'],['payments','💳 Mening to‘lovim'],['contract','📄 Shartnoma'],['book','📦 Kitobim qayerda?'],['attendance','✅ Attendance (Davomat)']],
     sales: [['salary','💰 Mening maoshim'],['ranking','🏆 Reytingim'],['plan','🎯 Sotuv rejasi'],['work','⏰ Ish jadvali / Face ID'],['leave','📝 Ruxsat so‘rash'],['students','👥 Mening o‘quvchilarim'],['debtors','⏳ Qarzdorlarim'],['bonuses','🎁 Bonuslar ro‘yxati']],
     teacher: [['students','🎓 O‘quvchilarim ro‘yxati'],['salary','💵 Maoshim'],['ranking','⭐️ Reytingim'],['trial-lessons','🧪 Sinov darsi'],['schedule','🕒 Dars vaqtlari'],['groups','📚 Dars guruhlari'],['work','⏰ Face ID davomat'],['leave','📝 Ruxsat so‘rash']],
     assistant: [['students','👥 O‘quvchilarim ro‘yxati'],['salary','💵 Maoshim'],['ranking','⭐️ Reyting'],['schedule','🕒 Bo‘sh vaqtlar'],['work','⏰ Face ID'],['leave','📝 Ruxsat so‘rash']],

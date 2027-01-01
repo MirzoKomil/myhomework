@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import {
   BackIcon,
@@ -203,7 +204,7 @@ function V2NotificationsMobile() {
   return (
     <View style={styles.screen}>
       <View style={[styles.column, { flex: 1 }]}>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Orqaga" onPress={back} style={styles.headBtn}>
             <BackIcon />
           </Pressable>

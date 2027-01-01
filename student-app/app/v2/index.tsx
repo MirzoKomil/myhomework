@@ -11,8 +11,9 @@
 import { tashkentNow } from '@/components/v2/home/lessonGoal';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { inTelegram, isCrmEmbed, topInset } from '@/services/telegramApp';
 import Svg, { Circle } from 'react-native-svg';
 import { CountUp, FadeInUp, Flicker } from '@/components/v2/motion';
 import { playSfxLater } from '@/services/sfx';
@@ -117,7 +118,7 @@ function V2HomeMobile() {
     }, []),
   );
   const avatarUri = useAvatarUri();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
 
   const [name, setName] = useCachedState('home.name', student?.name?.split(' ')[0] ?? '');
   const [unread, setUnread] = useCachedState('home.unread', 0);
@@ -187,8 +188,10 @@ function V2HomeMobile() {
         telegramLinkStatus().then((s) => {
           setBotLinked(s.linked);
           // Admin kampaniyasi: ulanmagan o'quvchiga yopilmaydigan oyna.
-          setBotMandatory(!!s.mandatory && !s.linked);
-          if (s.mandatory && !s.linked) setBotOpen(true);
+          // Telegram ichida yopilmaydigan oyna chiqmaydi: ulash kirishda taklif qilingan, ilova baribir shu yerda ochiq.
+          const must = !!s.mandatory && !s.linked && !inTelegram();
+          setBotMandatory(must);
+          if (must) setBotOpen(true);
         }).catch(() => setBotLinked(true));
       }
     }, [token, isEmbedded, loadLesson]),
@@ -228,7 +231,7 @@ function V2HomeMobile() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 10 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 10 }]} showsVerticalScrollIndicator={false}>
         <FadeInUp style={styles.column} distance={8} duration={320}>
           {/* Sarlavha */}
           <View style={styles.header}>

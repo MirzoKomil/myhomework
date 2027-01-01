@@ -9,8 +9,9 @@
  */
 import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isCrmEmbed, topInset } from '@/services/telegramApp';
 
 import { DEFAULT_PRESET, presetSource } from '@/components/v2/profile/avatars';
 import {
@@ -84,7 +85,7 @@ export default function V2Profile() {
 function V2ProfileMobile() {
   const insets = useSafeAreaInsets();
   const { token, student } = useAuth();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
   const avatarUri = useAvatarUri();
   const lightning = useLightning();
   // Daraja — v2 oraliqlari, hech qachon pasaymaydi (constants/v2/levels).
@@ -134,7 +135,7 @@ function V2ProfileMobile() {
 
   return (
     <View style={st.screen}>
-      <ScrollView contentContainerStyle={[st.content, { paddingTop: Math.max(insets.top, 44) + 12 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[st.content, { paddingTop: topInset(insets.top) + 12 }]} showsVerticalScrollIndicator={false}>
         <Column style={st.col}>
           <View style={st.header}>
             <Pressable accessibilityRole="link" accessibilityLabel="Profil va avatarni tahrirlash" onPress={() => go(R.profileEdit)} style={st.avatarWrap}>

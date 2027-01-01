@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { CloseIcon, MinusIcon, PlusIcon } from '@/components/v2/rewards/icons';
 import { goBack, productImages, useShopProducts } from '@/components/v2/rewards/parts';
@@ -37,7 +38,7 @@ function V2ImageViewerMobile() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.top, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.top, { paddingTop: topInset(insets.top) + 10 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Yopish" onPress={() => goBack(R.shopItem(itemId ?? ''))} style={styles.close}>
           <CloseIcon color="#FFFFFF" />
         </Pressable>

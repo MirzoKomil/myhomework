@@ -14,6 +14,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { allBookTracks, bare, getTrackPositions, groupByLesson, type BookTrack } from '@/components/v2/library/data';
 import { lessonMonth } from '@/components/v2/library/grammar';
@@ -78,7 +79,7 @@ function AudioListScreenMobile() {
   const shown = month === 'all' ? groups : groups.filter((g) => String(lessonMonth(g.number)) === month);
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: topInset(insets.top) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
       <Column>
         <View style={styles.top}>
           <View style={styles.headRow}>

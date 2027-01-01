@@ -8,6 +8,7 @@
 import { router } from 'expo-router';
 import { Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { ArrowRightIcon, BoltFill, CloseIcon } from '@/components/v2/rewards/icons';
@@ -38,7 +39,7 @@ function V2LeagueResultMobile() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
         <View style={[styles.column, { flex: 1 }]}>
-          <View style={[styles.top, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+          <View style={[styles.top, { paddingTop: topInset(insets.top) + 10 }]}>
             <View style={styles.weekPill}><Text style={styles.weekText}>Oʻtgan hafta · {week}</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel="Yopish" onPress={() => goBack(R.league)} style={styles.close}>
               <CloseIcon color="#FFFFFF" />

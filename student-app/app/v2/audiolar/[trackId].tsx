@@ -14,6 +14,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { allBookTracks, bare, getTrackPositions, parseDur, saveTrackPosition, type BookTrack } from '@/components/v2/library/data';
 import { DarkPlayer, DialogText, SPEEDS, type DLine } from '@/components/v2/library/player';
@@ -59,7 +60,7 @@ function AudioTrackScreenMobile() {
 
   if (!track) {
     return (
-      <View style={[styles.root, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.root, { paddingTop: topInset(insets.top) + 10 }]}>
         <Column style={{ paddingHorizontal: 20, gap: 16 }}>
           <BackBtn />
           {loaded && <T w={700} size={15} color="#4A5468">Trek topilmadi</T>}
@@ -171,7 +172,7 @@ function TrackView({ track, siblings, lines }: { track: BookTrack; siblings: Boo
   return (
     <View style={styles.root}>
       <Column style={{ flex: 1 }}>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <BackBtn />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Display size={24} lh={1.1}>Kitob audiosi</Display>

@@ -16,6 +16,7 @@ import * as Speech from 'expo-speech';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import { AnimatedFill, FadeInUp } from '@/components/v2/motion';
 import { playSfx } from '@/services/sfx';
 
@@ -100,7 +101,7 @@ function V2WordReviewMobile() {
   return (
     <View style={styles.screen}>
       <View style={styles.column}>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <Pressable accessibilityRole="link" accessibilityLabel="Yopish" onPress={close} style={styles.close}>
             <CloseIcon />
           </Pressable>

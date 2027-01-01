@@ -14,6 +14,7 @@ import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { dialogCount, getDialogProgress, saveDialogProgress } from '@/components/v2/library/data';
 import { DarkPlayer, DialogText, SPEEDS, type DLine } from '@/components/v2/library/player';
@@ -67,7 +68,7 @@ function DialogScreenMobile() {
 
   if (!topic) {
     return (
-      <View style={[styles.root, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.root, { paddingTop: topInset(insets.top) + 10 }]}>
         <Column style={{ paddingHorizontal: 20, gap: 16 }}>
           <BackBtn />
           {loaded && <T w={700} size={15} color="#4A5468">Dialog topilmadi</T>}
@@ -184,7 +185,7 @@ function DialogView({ topic, lesson, startFrac, heard, onHeard }: { topic: Topic
   return (
     <View style={styles.root}>
       <Column style={{ flex: 1 }}>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <BackBtn />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Display size={24} lh={1.1}>

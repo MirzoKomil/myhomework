@@ -10,6 +10,7 @@ import { useEffect, type ReactNode } from 'react';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { fonts } from '@/constants/v2/tokens';
 
@@ -27,7 +28,7 @@ export function goBack(fallback: string) {
 export function ScreenHeader({ title, subtitle, fallback }: { title: string; subtitle?: string; fallback: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+    <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
       <View style={styles.headerRow}>
         <Pressable
           accessibilityRole="button"

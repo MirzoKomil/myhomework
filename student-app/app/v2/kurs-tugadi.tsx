@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { CheckIcon, ChevronIcon, CloseIcon, LockIcon3, ShieldCheckIcon, TelegramIcon2 } from '@/components/v2/profile/icons';
 import { Column, courseEnd, dm, dmy, goBack, parseIso, supportUrl, tgByPhone } from '@/components/v2/profile/shared';
@@ -49,7 +50,7 @@ function V2ExpiredMobile() {
 
   return (
     <View style={st.screen}>
-      <ScrollView contentContainerStyle={[st.content, { paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: Math.max(26, insets.bottom + 14) }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[st.content, { paddingTop: topInset(insets.top) + 10, paddingBottom: Math.max(26, insets.bottom + 14) }]} showsVerticalScrollIndicator={false}>
         <Column style={st.col}>
           <View style={st.top}>
             <View style={st.date}><Text style={st.dateText}>{end ? dmy(end) : ''}</Text></View>

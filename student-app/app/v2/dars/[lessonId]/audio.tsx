@@ -19,6 +19,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import {
   bookPart,
@@ -224,7 +225,7 @@ function AudioDialogScreenMobile() {
   return (
     <View style={styles.screen}>
       <Column>
-        <View style={[styles.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+        <View style={[styles.header, { paddingTop: topInset(insets.top) + 10 }]}>
           <HeaderButton kind="close" label="Yopish" fallback={R.lesson(id)} />
           <View style={{ flex: 1, gap: 6 }}>
             <View style={styles.headRow}>

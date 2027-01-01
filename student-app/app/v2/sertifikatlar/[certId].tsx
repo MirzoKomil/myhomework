@@ -16,6 +16,7 @@ import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { BackIcon2, DownloadIcon, NextIcon } from '@/components/v2/profile/icons';
@@ -201,7 +202,7 @@ function V2CertificateViewMobile() {
 
   return (
     <View style={st.screen}>
-      <View style={[st.header, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[st.header, { paddingTop: topInset(insets.top) + 10 }]}>
         <Column style={st.headerRow}>
           <Pressable accessibilityRole="link" accessibilityLabel="Sertifikatlarga qaytish" onPress={() => goBack(R.certificates)} style={st.back}>
             <BackIcon2 />

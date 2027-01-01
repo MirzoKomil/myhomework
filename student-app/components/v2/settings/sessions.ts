@@ -65,6 +65,10 @@ function browserOf(ua: string): string {
 
 export function parseUserAgent(ua: string): ParsedDevice {
   const os = osOf(ua || '');
+  // Bot ichidagi ilova (server/routes/studentApp.js TG_AGENT).
+  if ((ua || '').startsWith('[Telegram]')) {
+    return { name: 'Telegram', kind: `${os} · @Domworkuz_bot ichida`, mobile: /Android|iPhone|iPad|iPod|Mobile/i.test(ua) };
+  }
   const mobile = /Android|iPhone|iPad|iPod|Mobile|okhttp|Darwin|CFNetwork|Expo/i.test(ua || '');
   // Native ilova so'rovlari brauzer nomisiz keladi (okhttp/CFNetwork/Expo).
   const isApp = /okhttp|CFNetwork|Darwin|Expo|Dalvik/i.test(ua || '') && !/Mozilla/i.test(ua || '');

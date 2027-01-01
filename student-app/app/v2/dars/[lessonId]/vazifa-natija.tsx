@@ -12,6 +12,7 @@ import { v2Back } from '@/services/v2Nav';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import Svg, { Circle } from 'react-native-svg';
 
 import { BackIcon, Check, CloseIcon } from '@/components/v2/homework/icons';
@@ -105,7 +106,7 @@ function TestReviewScreenMobile() {
 
   return (
     <View style={st.screen}>
-      <View style={[st.column, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[st.column, { paddingTop: topInset(insets.top) + 10 }]}>
         <View style={st.header}>
           <Pressable accessibilityRole="link" accessibilityLabel="Orqaga" onPress={back} style={({ pressed }) => [st.back, pressed && st.pressed]}>
             <BackIcon />

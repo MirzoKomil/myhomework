@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { DServerError } from '@/components/v2/desktop/home/DStates';
@@ -52,7 +53,7 @@ function ServerErrorMobile({ onRetry, code = 503 }: { onRetry: () => void; code?
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
         <View style={styles.column}>
-          <View style={[styles.center, { paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: Math.max(34, insets.bottom + 14) }]}>
+          <View style={[styles.center, { paddingTop: topInset(insets.top) + 10, paddingBottom: Math.max(34, insets.bottom + 14) }]}>
             <View style={styles.art}>
               {/* radial-gradient(circle at 50% 55%, #FFF 0, #FFF 40%, transparent 70%) */}
               <Svg width={260} height={250} style={StyleSheet.absoluteFill} accessible={false}>

@@ -10,7 +10,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Redirect, router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BotConnectPopup } from '@/components/v2/popups/BotConnect';
@@ -44,6 +44,7 @@ import { useAuth } from '@/services/studentAuthStore';
 import { telegramLinkStatus } from '@/services/telegramLinkApi';
 import { DSettings } from '@/components/v2/desktop/profile/DSettings';
 import { useIsDesktop } from '@/components/v2/desktop/useDesktop';
+import { isCrmEmbed } from '@/services/telegramApp';
 
 const REMINDERS_KEY = 'mh_v2_reminders';
 type ReminderKey = 'lesson' | 'live' | 'streak';
@@ -64,7 +65,7 @@ function V2SettingsMobile() {
   const { token, student } = useAuth();
   const { lang } = useLang();
   const avatarUri = useAvatarUri();
-  const isEmbedded = Platform.OS === 'web' && typeof window !== 'undefined' && window.self !== window.top;
+  const isEmbedded = isCrmEmbed();
 
   const [name, setName] = useState(student?.name ?? '');
   const [reminders, setReminders] = useState(DEFAULT_REMINDERS);

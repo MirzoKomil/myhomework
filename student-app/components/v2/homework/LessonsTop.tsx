@@ -5,6 +5,7 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { R } from '@/constants/v2/routes';
 
@@ -20,7 +21,7 @@ export function LessonsTop({ active, done, total, bonusDot }: { active: Tab; don
     { key: 'bonus', label: 'Bonus', href: R.bonus },
   ];
   return (
-    <View style={[st.top, { paddingTop: Math.max(insets.top, 44) + 14 }]}>
+    <View style={[st.top, { paddingTop: topInset(insets.top) + 14 }]}>
       <View style={st.titleRow}>
         <Txt f="display" size={30} lh={30} style={{ letterSpacing: -0.6 }} accessibilityRole="header">
           Darslar

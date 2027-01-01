@@ -11,6 +11,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { getStoryPositions } from '@/components/v2/library/data';
 import { LEVEL_CHIP, storyMinutes } from '@/components/v2/library/stories';
@@ -57,7 +58,7 @@ function StoryListScreenMobile() {
   const shown = stories.filter((s) => filter === 'all' || s.level === filter);
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: topInset(insets.top) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
       <Column>
         <View style={styles.header}>
           <BackButton fallback={R.practice} />

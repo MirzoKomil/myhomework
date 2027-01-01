@@ -590,7 +590,10 @@
     if (!initData) { stack.length = 0; stack.push({ name: 'outside', args: {} }); return render(); }
     stack.length = 0; stack.push({ name: 'splash', args: {} }); render();
     try {
-      S = await api('/open');
+      const res = await api('/open');
+      // O'quvchiga aylangan odamga 1-dars emas, asosiy ilova ko'rinadi (Telegram ma'lumoti '#' qismida birga o'tadi).
+      if (res.studentApp) return location.replace('/student/v2/?tg=1' + location.hash);
+      S = res;
       await flush();
       stack.length = 0;
       const first = !Object.values(S.steps).some(Boolean) && !local.seenMain;

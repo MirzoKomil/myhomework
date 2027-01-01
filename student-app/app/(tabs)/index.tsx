@@ -70,9 +70,8 @@ export default function HomeScreen() {
           void clearAuth();
         }
       })
-      .catch(() => {
-        if (token) void clearAuth();
-      });
+      // Internet uzildi yoki server band (fetchDemoStudentProfile) — hisobdan chiqarilmaydi. Bu sahifa yangi ilova (v2) ostida ham turadi.
+      .catch(() => {});
   }, [student?.id, student?.name, student?.lang, token]);
 
   useEffect(() => {

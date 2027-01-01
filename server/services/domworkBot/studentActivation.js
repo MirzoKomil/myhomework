@@ -21,14 +21,15 @@ async function relaunch(pool, actor) {
             throw policy.error(429, 'Hozirgina ishga tushirilgan. 10 daqiqadan keyin qayta urinib ko‘ring');
         const next = { required: true, campaign: (Number.isInteger(prev.campaign) ? prev.campaign : 0) + 1, startedAt: new Date().toISOString() };
         await db.query("UPDATE domwork_bot_settings SET data=data||jsonb_build_object('studentActivation',$1::jsonb),revision=revision+1 WHERE singleton=1", [JSON.stringify(next)]);
-        const { keyboard } = require('./handlers'), T = require('./tone');
+        const { keyboard } = require('./handlers'), T = require('./tone'), app = require('./studentApp');
         let sent = 0;
         for (const { telegram_id: tid } of (await db.query("SELECT telegram_id FROM domwork_bot_links WHERE account_kind='student' AND NOT paused")).rows) {
             const identity = await store.identity(db, tid);
             if (identity?.kind !== 'student') continue;
             await store.enqueue(db, { key: `student-activate:${next.campaign}:${identity.id}`, targetId: tid, role: identity.role, account: identity,
                 payload: { chat_id: tid, ...T.HTML, reply_markup: keyboard(identity),
-                    text: `Assalomu alaykum, ${T.esc(T.first(identity.name))}! 👋\n\nDomwork Yordamchisi yangilandi 🎉\n\nPastdagi menyuda endi hammasi bir joyda:\n🔑 login va parol · 📊 baholar · 📅 dars jadvali\n💳 to‘lov · 📄 shartnoma · ✅ davomat\n\n🔔 Darsdan 15 daqiqa oldin eslatma va jonli dars havolasi ham shu yerga keladi.\n\nYangi ilova: https://myhomework.uz/student/v2/` } });
+                    text: `Assalomu alaykum, ${T.esc(T.first(identity.name))}! 👋\n\nYangilik: darslaringiz endi shu yerda, Telegramning o‘zida ochiladi 🎉\n\n📚 Pastdagi «Darslarim»ni bosing: login va parol kerak emas. Ballaringiz va vazifalaringiz telefondagi ilova bilan bir xil.\n\nMenyuda yana: 📊 baholar · 📅 dars jadvali · 💳 to‘lov · 📄 shartnoma · ✅ davomat\n\n🔔 Darsdan 15 daqiqa oldin eslatma va jonli dars havolasi ham shu yerga keladi.` } });
+            await app.ensureMenu(db, identity);
             sent++;
         }
         await store.audit(db, actor.id, 'student-activation-relaunch', 'domwork', { campaign: next.campaign, sent });
@@ -51,7 +52,8 @@ async function report(pool) {
         const students = (await db.query("SELECT id,extra_data FROM students WHERE subject='russian' AND COALESCE(extra_data->>'isStaffDemo','false')<>'true'")).rows
             .filter(r => policy.activeStudent(r));
         const linked = new Set((await db.query("SELECT account_id FROM domwork_bot_links WHERE account_kind='student'")).rows.map(r => r.account_id));
-        return { required: c.required, campaign: c.id, total: students.length, linked: students.filter(s => linked.has(s.id)).length };
+        return { required: c.required, campaign: c.id, total: students.length, linked: students.filter(s => linked.has(s.id)).length,
+            opened: await require('./studentApp').openedCount(db) };
     });
 }
 // Admin: nega o'quvchiga oyna chiqmayapti — ism/telefon/login bo'yicha qidirib, har bir shartni ko'rsatadi.

@@ -15,6 +15,7 @@ import { v2Back } from '@/services/v2Nav';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { BuildView } from '@/components/v2/homework/BuildView';
 import { FillBlankView, MultipleChoiceView } from '@/components/v2/homework/ChoiceParts';
@@ -150,7 +151,7 @@ function HomeworkPartScreenMobile() {
 
   return (
     <View style={[st.screen, { backgroundColor: white ? '#FFFFFF' : '#F4F6FA' }]}>
-      <View style={[st.column, { paddingTop: Math.max(insets.top, 44) + 10 }]}>{content}</View>
+      <View style={[st.column, { paddingTop: topInset(insets.top) + 10 }]}>{content}</View>
     </View>
   );
 }

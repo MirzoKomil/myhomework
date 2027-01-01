@@ -18,6 +18,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 import { speak, stopVoice } from '@/services/voicePraise';
 
 import { useHomeworkScores } from '@/components/v2/homework/scoreStore';
@@ -103,7 +104,7 @@ function CompleteScreenMobile() {
   return (
     <View style={styles.screen}>
       <Column>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 44) + 10 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: topInset(insets.top) + 10 }]} showsVerticalScrollIndicator={false}>
           <View style={styles.closeRow}>
             <HeaderButton kind="close" label="Yopish" fallback={R.home} />
           </View>

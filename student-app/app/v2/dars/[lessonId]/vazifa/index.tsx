@@ -15,6 +15,7 @@ import { playSfx } from '@/services/sfx';
 import { speakUnlessRecent } from '@/services/voicePraise';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { BackIcon, ChevronRight, Coin, LockSmall } from '@/components/v2/homework/icons';
 import { KindIcon } from '@/components/v2/homework/KindIcon';
@@ -152,7 +153,7 @@ function HomeworkScreenMobile() {
   return (
     <View style={st.screen}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        <View style={[st.column, { paddingTop: Math.max(insets.top, 44) + 10, flexGrow: 1 }]}>
+        <View style={[st.column, { paddingTop: topInset(insets.top) + 10, flexGrow: 1 }]}>
           <View style={st.header}>
             <Pressable
               accessibilityRole="button"

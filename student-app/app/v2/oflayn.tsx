@@ -15,6 +15,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { BackButton, Column, currentLesson, Display, go, latestVideoLesson, LiveIcon, mmss, NoWifiIcon, pad2, SavedIcon, T } from '@/components/v2/library/shared';
 import { designImages } from '@/constants/v2/designImages';
@@ -97,7 +98,7 @@ function OfflineScreenMobile() {
   };
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.root} contentContainerStyle={{ paddingTop: topInset(insets.top) + 10, paddingBottom: insets.bottom + 34 }} showsVerticalScrollIndicator={false}>
       <Column>
         <View style={styles.header}>
           <BackButton fallback={R.settings} />

@@ -11,6 +11,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topInset } from '@/services/telegramApp';
 
 import { RichText } from '@/components/RichText';
 import { Konspekt } from '@/components/v2/library/Konspekt';
@@ -54,7 +55,7 @@ function GrammarTopicScreenMobile() {
 
   if (!row) {
     return (
-      <View style={[styles.root, { paddingTop: Math.max(insets.top, 44) + 10 }]}>
+      <View style={[styles.root, { paddingTop: topInset(insets.top) + 10 }]}>
         <Column style={{ paddingHorizontal: 20, gap: 16 }}>
           <BackButton fallback={R.grammarList} />
           {loaded && <T w={700} size={15} color="#4A5468">Mavzu topilmadi</T>}
@@ -70,7 +71,7 @@ function GrammarTopicScreenMobile() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingTop: Math.max(insets.top, 44) + 10 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: topInset(insets.top) + 10 }} showsVerticalScrollIndicator={false}>
         <Column>
           <View style={styles.top}>
             <View style={styles.headRow}>
